@@ -4,7 +4,16 @@
 
 It analyzes multiple URL and domain-level security signals to help users understand potential phishing and malicious website risks through a simple, user-friendly dashboard.
 
-\<p align="center">   \<a href="[https://phishguard-qvik.onrender.com](https://phishguard-qvik.onrender.com)">     \<img src="[https://img.shields.io/badge/Live%20Demo-PhishGuard-brightgreen?style=for-the-badge&logo=render](https://img.shields.io/badge/Live%20Demo-PhishGuard-brightgreen?style=for-the-badge\&logo=render)" alt="Live Demo">   \</a>   \<img src="[https://img.shields.io/badge/Python-3.14%2B-blue?style=for-the-badge&logo=python](https://img.shields.io/badge/Python-3.14%2B-blue?style=for-the-badge\&logo=python)" alt="Python">   \<img src="[https://img.shields.io/badge/Flask-3.1-black?style=for-the-badge&logo=flask](https://img.shields.io/badge/Flask-3.1-black?style=for-the-badge\&logo=flask)" alt="Flask">   \<img src="[https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge](https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge)" alt="Tests Passed"> \</p>
+```html
+<p align="center">
+  <a href="https://phishguard-qvik.onrender.com">
+    <img src="https://img.shields.io/badge/Live%20Demo-PhishGuard-brightgreen?style=for-the-badge&logo=render" alt="Live Demo">
+  </a>
+  <img src="https://img.shields.io/badge/Python-3.14%2B-blue?style=for-the-badge&logo=python" alt="Python">
+  <img src="https://img.shields.io/badge/Flask-3.1-black?style=for-the-badge&logo=flask" alt="Flask">
+  <img src="https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge" alt="Tests Passed">
+</p>
+```
 
 ---
 
