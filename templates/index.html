@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhishGuard | URL Security Scanner</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <nav class="navbar">
+        <a href="/" class="brand">
+            <span class="brand-icon">P</span>
+            PhishGuard
+        </a>
+
+        <div class="nav-right">
+            <a href="/history" class="nav-link">History</a>
+            <span class="nav-label">URL SECURITY ANALYZER</span>
+        </div>
+    </nav>
+
+    <main class="container">
+
+        <section class="hero">
+            <span class="eyebrow">CYBERSECURITY • THREAT ANALYSIS</span>
+
+            <h1>Detect Threats.<br><span>Stay Protected.</span></h1>
+
+            <p>
+                Analyze suspicious URLs and identify potential phishing indicators
+                with PhishGuard's URL analysis engine.
+            </p>
+        </section>
+
+        <section class="scanner-card">
+
+            <div class="card-heading">
+                <div>
+                    <span class="section-label">URL SCANNER</span>
+                    <h2>Analyze a URL</h2>
+                </div>
+
+                <span class="status"><span></span> SYSTEM ONLINE</span>
+            </div>
+
+            <form action="/" method="POST">
+
+                <label for="url">Enter the URL you want to inspect</label>
+
+                <div class="input-group">
+                    <span class="input-icon" aria-hidden="true">↗</span>
+
+                    <input
+                        type="text"
+                        id="url"
+                        name="url"
+                        placeholder="https://example.com"
+                        maxlength="2048"
+                        autocomplete="off"
+                        autocapitalize="off"
+                        spellcheck="false"
+                        inputmode="url"
+                        required
+                        autofocus
+                    >
+
+                    <button type="submit">Analyze URL <span aria-hidden="true">→</span></button>
+                </div>
+
+            </form>
+
+            <div class="scanner-note">
+                <span aria-hidden="true">ⓘ</span>
+                This tool performs heuristic URL analysis. Results are indicators,
+                not a guarantee that a website is safe or malicious. The URL is
+                never opened or visited; only its DNS records and TLS certificate
+                are checked.
+                {% if vt_enabled %}
+                The URL is also looked up in VirusTotal's database, a third-party service.
+                {% endif %}
+            </div>
+
+        </section>
+
+        <section class="feature-grid">
+
+            <div class="feature-card">
+                <span class="feature-icon" aria-hidden="true">⌕</span>
+                <h3>URL Inspection</h3>
+                <p>Inspect URL structure and identify suspicious patterns.</p>
+            </div>
+
+            <div class="feature-card">
+                <span class="feature-icon" aria-hidden="true">◈</span>
+                <h3>Risk Assessment</h3>
+                <p>Evaluate suspicious indicators using a risk scoring system.</p>
+            </div>
+
+            <div class="feature-card">
+                <span class="feature-icon" aria-hidden="true">▤</span>
+                <h3>Detailed Reports</h3>
+                <p>Review detected indicators and analysis results.</p>
+            </div>
+
+        </section>
+
+    </main>
+
+    <footer>
+        <p>PhishGuard © 2026 · Built for Cybersecurity Research &amp; Education</p>
+    </footer>
+
+</body>
+</html>

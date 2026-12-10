@@ -1,0 +1,306 @@
+import ipaddress
+import os
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlparse
+
+from dotenv import load_dotenv
+from flask import (
+    Flask,
+    Response,
+    abort,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+
+from modules.analyzer import (
+    analyze_url,
+    apply_certificate_signals,
+    apply_virustotal_signals,
+)
+from modules.dns_lookup import lookup_dns
+from modules.history import (
+    clear_history,
+    history_enabled,
+    last_error,
+    recent_scans,
+    save_scan,
+)
+from modules.report import build_pdf, get_report, report_filename, save_report
+from modules.ssl_checker import check_ssl_certificate
+from modules.virustotal import lookup_url, should_check_virustotal
+
+load_dotenv()
+
+MAX_URL_LENGTH = 2048
+
+app = Flask(__name__)
+
+# Shared pool for the slow network lookups (DNS, SSL, VirusTotal).
+_executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="scan")
+
+# Reject oversized request bodies (a URL form needs only a few KB)
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
+
+
+@app.after_request
+def add_security_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "img-src 'self' data:; "
+        "frame-ancestors 'none'; "
+        "base-uri 'none'; "
+        "form-action 'self'"
+    )
+    return response
+
+
+def is_ip_address(hostname):
+    try:
+        ipaddress.ip_address(hostname)
+        return True
+    except ValueError:
+        return False
+
+
+def ip_ssl_placeholder(hostname):
+    """SSL result shape (all keys) for IP-address targets."""
+    return {
+        "domain": hostname,
+        "valid": False,
+        "issuer": None,
+        "subject": None,
+        "valid_from": None,
+        "valid_until": None,
+        "days_remaining": None,
+        "certificate_age_days": None,
+        "hostname_match": False,
+        "expiry_status": "Unknown",
+        "tls_version": None,
+        "san_domains": [],
+        "chain_length": None,
+        "chain_available": False,
+        "resolved_ip": None,
+        "blocked": False,
+        "skipped": True,
+        "errors": [],
+    }
+
+
+def is_same_origin_request():
+    """
+    True for requests sent by this site's own pages.
+
+    Browsers state where a request came from in Sec-Fetch-Site (it cannot be
+    forged by a web page). Older browsers only send Origin, so that is the
+    fallback. Requests with neither header (curl, tests) are not browser form
+    posts from another site, so they are allowed.
+    """
+    site = request.headers.get("Sec-Fetch-Site")
+
+    if site is not None:
+        return site == "same-origin"
+
+    origin = request.headers.get("Origin")
+
+    if origin is None:
+        return True
+
+    return urlparse(origin).netloc == request.host
+
+
+def ssl_failure(hostname):
+    data = ip_ssl_placeholder(hostname)
+    data["skipped"] = False
+    data["errors"] = ["SSL analysis failed unexpectedly."]
+    return data
+
+
+def dns_failure(hostname):
+    return {
+        "domain": hostname,
+        "records": {},
+        "errors": ["DNS lookup failed unexpectedly."],
+    }
+
+
+def run_in_parallel(jobs):
+    """
+    Run slow lookups at the same time: total time is the slowest lookup, not
+    the sum. jobs = {name: (function, args, fallback)}. If a lookup raises,
+    its fallback is used so one failure never breaks the whole report.
+    """
+    futures = {
+        name: _executor.submit(function, *args)
+        for name, (function, args, _fallback) in jobs.items()
+    }
+
+    outcome = {}
+
+    for name, future in futures.items():
+        try:
+            outcome[name] = future.result()
+        except Exception:
+            outcome[name] = jobs[name][2]
+
+    return outcome
+
+
+@app.route("/", methods=["GET", "POST"])
+def home():
+
+    if request.method == "POST":
+
+        url = request.form.get("url", "").strip()
+
+        dns_result = None
+        ssl_result = None
+        vt_result = None
+
+        if not url:
+            result = {"error": "Please enter a URL."}
+
+        elif len(url) > MAX_URL_LENGTH:
+            result = {
+                "error": (
+                    f"URL is too long (maximum {MAX_URL_LENGTH} characters)."
+                )
+            }
+
+        else:
+            result = analyze_url(url)
+
+        if not result.get("error"):
+
+            hostname = result.get("hostname")
+            jobs = {}
+
+            if not hostname:
+                result = {"error": "Could not determine the hostname."}
+
+            elif is_ip_address(hostname):
+
+                dns_result = {
+                    "domain": hostname,
+                    "records": {},
+                    "errors": [],
+                    "message": "DNS lookup is not applicable to an IP address.",
+                }
+                ssl_result = ip_ssl_placeholder(hostname)
+
+            else:
+                jobs["dns"] = (lookup_dns, (hostname,), dns_failure(hostname))
+                jobs["ssl"] = (check_ssl_certificate, (hostname,), ssl_failure(hostname))
+
+            # VirusTotal (optional): never sent for private/loopback addresses
+            if not result.get("error") and should_check_virustotal(result):
+                jobs["vt"] = (lookup_url, (result["url"],), None)
+
+            # DNS, SSL and VirusTotal run at the same time
+            if jobs:
+                outcome = run_in_parallel(jobs)
+
+                dns_result = outcome.get("dns", dns_result)
+                ssl_result = outcome.get("ssl", ssl_result)
+                vt_result = outcome.get("vt")
+
+            result = apply_certificate_signals(result, ssl_result)
+            result = apply_virustotal_signals(result, vt_result)
+
+        # Save hostname/score only (never the full URL). A failure never breaks
+        # the scan; the report tells the user whether it was saved.
+        saved_id, skip_reason = save_scan(result, vt_result)
+
+        if saved_id:
+            history_note = "Saved to scan history (hostname and score only; the URL is not stored)."
+        else:
+            history_note = f"Not saved to scan history: {skip_reason}."
+
+        # PDF report data is kept in memory for 15 minutes (never on disk).
+        report_token = None
+
+        if not result.get("error"):
+            report_token = save_report({
+                "result": result,
+                "dns": dns_result,
+                "ssl": ssl_result,
+                "vt": vt_result,
+            })
+
+        return render_template(
+            "result.html",
+            result=result,
+            dns_result=dns_result,
+            ssl_result=ssl_result,
+            vt_result=vt_result,
+            report_token=report_token,
+            history_note=history_note,
+        )
+
+    return render_template(
+        "index.html",
+        vt_enabled=bool(os.getenv("VIRUSTOTAL_API_KEY", "").strip()),
+    )
+
+
+@app.route("/report/<token>")
+def download_report(token):
+    data = get_report(token)
+
+    if data is None:
+        abort(404, description="This report has expired. Run the scan again to create a new one.")
+
+    try:
+        pdf = build_pdf(data)
+    except Exception:
+        abort(500, description="The report could not be generated.")
+
+    filename = report_filename((data.get("result") or {}).get("hostname"))
+
+    return Response(
+        pdf,
+        mimetype="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@app.route("/history")
+def history():
+    scans = recent_scans()
+
+    return render_template(
+        "history.html",
+        scans=scans,
+        history_enabled=history_enabled(),
+        history_error=last_error(),
+    )
+
+
+@app.route("/history/clear", methods=["POST"])
+def history_clear():
+    # Reject cross-site form posts (another website cannot clear the history).
+    if not is_same_origin_request():
+        abort(403)
+
+    clear_history()
+
+    return redirect(url_for("history"))
+
+
+if __name__ == "__main__":
+
+    # Debug mode is OFF unless FLASK_DEBUG=1 is set in .env
+    debug_mode = os.getenv("FLASK_DEBUG", "0") == "1"
+
+    app.run(
+        host="127.0.0.1",
+        port=5000,
+        debug=debug_mode,
+    )

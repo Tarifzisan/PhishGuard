@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>PhishGuard | Scan History</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <nav class="navbar">
+        <a href="/" class="logo">PhishGuard</a>
+        <div class="nav-right">
+            <a href="/history" class="nav-link">History</a>
+            <span class="nav-subtitle">URL SECURITY ANALYZER</span>
+        </div>
+    </nav>
+
+    <main class="container">
+
+        <div class="report-header">
+            <span class="section-label">HISTORY</span>
+            <h1>Scan History</h1>
+            <p>
+                Hostname, score and date of recent scans. Full URLs are never
+                saved, and the history stays on this computer.
+            </p>
+        </div>
+
+        {% if history_enabled and history_error %}
+
+            <section class="result-card">
+                <div class="dns-errors">
+                    <strong>History could not be saved or read</strong>
+                    <p>{{ history_error }}</p>
+                    <p>
+                        Run <code>python -m modules.history</code> in the project
+                        folder to see which database file is used and why it fails.
+                    </p>
+                </div>
+            </section>
+
+        {% endif %}
+
+        {% if not history_enabled %}
+
+            <section class="result-card">
+                <p class="ssl-chain-note">
+                    Scan history is turned off (PHISHGUARD_HISTORY=0).
+                </p>
+            </section>
+
+        {% elif not scans %}
+
+            <section class="result-card">
+                <p class="dns-empty">
+                    No scans yet. Public domains and IP addresses you analyze
+                    will appear here.
+                </p>
+                <p class="ssl-chain-note">
+                    Not saved on purpose: private or local addresses (127.0.0.1,
+                    192.168.x.x, localhost-style IPs) and URLs that could not be
+                    analyzed.
+                </p>
+            </section>
+
+        {% else %}
+
+            <section class="result-card">
+
+                <div class="history-toolbar">
+                    <span class="indicator-count">{{ scans|length }} recent scans</span>
+
+                    <form method="post" action="/history/clear">
+                        <button type="submit" class="clear-button">Clear history</button>
+                    </form>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="history-table">
+
+                        <thead>
+                            <tr>
+                                <th>Scanned</th>
+                                <th>Hostname</th>
+                                <th>Risk</th>
+                                <th>Score</th>
+                                <th>Indicators</th>
+                                <th>Brand match</th>
+                                <th>VirusTotal malicious</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for scan in scans %}
+                                <tr>
+                                    <td>{{ scan.scanned_at }}</td>
+                                    <td class="url-value">{{ scan.hostname }}</td>
+                                    <td>
+                                        <span class="risk-level {{ scan.risk_level|lower }}">{{ scan.risk_level }}</span>
+                                    </td>
+                                    <td>{{ scan.score }}/100</td>
+                                    <td>{{ scan.indicator_count }}</td>
+                                    <td>{{ scan.brand_match or "—" }}</td>
+                                    <td>{{ scan.vt_malicious if scan.vt_malicious is not none else "—" }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+
+                    </table>
+                </div>
+
+            </section>
+
+        {% endif %}
+
+        <div class="report-actions">
+            <a href="/" class="back-button">← Analyze a URL</a>
+        </div>
+
+    </main>
+
+    <footer class="footer">
+        <p>© 2026 PhishGuard. Built for cybersecurity analysis.</p>
+    </footer>
+
+</body>
+
+</html>

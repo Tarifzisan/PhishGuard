@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>PhishGuard | Analysis Report</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"
+            defer></script>
+</head>
+
+<body>
+
+    <!-- Navigation -->
+    <nav class="navbar">
+        <a href="/" class="logo">PhishGuard</a>
+        <div class="nav-right">
+            <a href="/history" class="nav-link">History</a>
+            <span class="nav-subtitle">URL SECURITY ANALYZER</span>
+        </div>
+    </nav>
+
+    <main class="container">
+
+        <div class="report-header">
+            <span class="section-label">SECURITY ANALYSIS</span>
+            <h1>Analysis Report</h1>
+            <p>Review the URL information and detected security indicators.</p>
+        </div>
+
+        {% if result.error %}
+
+            <section class="result-card">
+                <h2>Analysis Failed</h2>
+                <p class="error-message">{{ result.error }}</p>
+                <a href="/" class="back-button">← Analyze Another URL</a>
+            </section>
+
+        {% else %}
+
+            {% set level = (result.risk_level or 'low')|lower|replace(' risk', '')|trim %}
+
+            <!-- RISK ASSESSMENT -->
+            <section class="result-card {{ level }}-risk">
+
+                <div class="section-heading">
+                    <span class="section-label">RISK ASSESSMENT</span>
+                    <h2>Security Overview</h2>
+                </div>
+
+                <div class="risk-overview">
+                    <div class="risk-level {{ level }}">
+                        {{ level|capitalize }} Risk
+                    </div>
+
+                    <div class="risk-score">
+                        <span>RISK SCORE</span>
+                        <strong>{{ result.score }}/100</strong>
+                    </div>
+                </div>
+
+                <div class="score-track">
+                    <div class="score-fill" data-score="{{ result.score }}"></div>
+                </div>
+
+            </section>
+
+
+            <!-- URL DETAILS -->
+            <section class="result-card">
+
+                <div class="section-heading">
+                    <span class="section-label">TARGET INFORMATION</span>
+                    <h2>URL Details</h2>
+                </div>
+
+                <div class="detail-row">
+                    <span>Analyzed URL</span>
+                    {# Intentionally NOT a link: never make a possibly
+                       malicious URL clickable inside a phishing analyzer. #}
+                    <strong class="url-value">{{ result.url }}</strong>
+                </div>
+
+                <div class="detail-row">
+                    <span>Hostname</span>
+                    <strong>{{ result.hostname }}</strong>
+                </div>
+
+            </section>
+
+
+            <!-- TECHNICAL DETAILS -->
+            <section class="result-card">
+
+                <div class="section-heading">
+                    <span class="section-label">TECHNICAL ANALYSIS</span>
+                    <h2>Technical Details</h2>
+                    <span class="section-subtitle">URL structure analysis</span>
+                </div>
+
+                <div class="details-grid">
+
+                    <div class="detail-box">
+                        <span>IP Classification</span>
+                        <strong>{{ result.ip_type }}</strong>
+                    </div>
+
+                    <div class="detail-box">
+                        <span>Protocol</span>
+                        <strong>{{ (result.scheme or "")|upper }}</strong>
+                    </div>
+
+                    <div class="detail-box">
+                        <span>Port</span>
+                        <strong>{{ result.port or "Not specified" }}</strong>
+                    </div>
+
+                    <div class="detail-box">
+                        <span>URL Path</span>
+                        <strong>{{ result.path or "/" }}</strong>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- DNS INTELLIGENCE -->
+            {% if dns_result %}
+
+                <section class="result-card dns-section">
+
+                    <div class="section-heading">
+                        <span class="section-label">DOMAIN INTELLIGENCE</span>
+                        <h2>DNS Records</h2>
+                        <span class="section-subtitle">
+                            DNS infrastructure information for
+                            {{ dns_result.domain }}
+                        </span>
+                    </div>
+
+                    {% if dns_result.message %}
+
+                        <p class="safe-message">{{ dns_result.message }}</p>
+
+                    {% else %}
+
+                        {% for record_type in ['A', 'AAAA', 'MX', 'NS', 'TXT'] %}
+
+                            {% set records = dns_result.records.get(record_type, []) %}
+
+                            <div class="dns-record">
+
+                                <div class="dns-record-heading">
+                                    <strong>{{ record_type }} Record</strong>
+                                    <span>{{ records|length }} Found</span>
+                                </div>
+
+                                {% if records %}
+                                    <ul class="dns-value-list">
+                                        {% for record in records %}
+                                            <li>{{ record }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                {% else %}
+                                    <p class="dns-empty">No records found.</p>
+                                {% endif %}
+
+                            </div>
+
+                        {% endfor %}
+
+                        {% if dns_result.errors %}
+                            <div class="dns-errors">
+                                <strong>DNS Lookup Warnings</strong>
+                                {% for error in dns_result.errors %}
+                                    <p>{{ error }}</p>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+
+                    {% endif %}
+
+                </section>
+
+            {% endif %}
+
+
+            <!-- SSL CERTIFICATE ANALYSIS -->
+            {% if ssl_result %}
+
+                <section class="result-card ssl-section">
+
+                    <div class="section-heading">
+                        <span class="section-label">TRANSPORT SECURITY</span>
+                        <h2>SSL Certificate Analysis</h2>
+                        <span class="section-subtitle">
+                            SSL/TLS certificate information for
+                            {{ ssl_result.domain }}
+                        </span>
+                    </div>
+
+                    {% if ssl_result.get('skipped') %}
+
+                        <p class="safe-message">
+                            SSL certificate analysis was not performed because the
+                            target is an IP address. Certificates are normally
+                            issued for domain names.
+                        </p>
+
+                    {% else %}
+
+                    <div class="ssl-status-card">
+
+                        <div class="ssl-status-info">
+                            <span class="ssl-status-label">Certificate Status</span>
+
+                            {% if ssl_result.valid %}
+                                <span class="ssl-status valid">
+                                    <span class="status-dot"></span> Valid
+                                </span>
+                            {% elif ssl_result.blocked %}
+                                <span class="ssl-status invalid">
+                                    <span class="status-dot"></span> Scan Blocked
+                                </span>
+                            {% else %}
+                                <span class="ssl-status invalid">
+                                    <span class="status-dot"></span> Verification Failed
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        <div class="ssl-hostname-status">
+                            <span class="ssl-status-label">Hostname Matching</span>
+
+                            {% if ssl_result.hostname_match %}
+                                <span class="ssl-match success">Matched</span>
+                            {% else %}
+                                <span class="ssl-match failed">Not Verified</span>
+                            {% endif %}
+                        </div>
+
+                    </div>
+
+                    <div class="ssl-details-grid">
+
+                        <div class="ssl-detail">
+                            <span>Certificate Issuer</span>
+                            <strong>{{ ssl_result.issuer or "Unavailable" }}</strong>
+                        </div>
+
+                        <div class="ssl-detail">
+                            <span>Certificate Subject</span>
+                            <strong>{{ ssl_result.subject or "Unavailable" }}</strong>
+                        </div>
+
+                        <div class="ssl-detail">
+                            <span>Valid From</span>
+                            <strong>{{ ssl_result.valid_from or "Unavailable" }}</strong>
+                        </div>
+
+                        <div class="ssl-detail">
+                            <span>Valid Until</span>
+                            <strong>{{ ssl_result.valid_until or "Unavailable" }}</strong>
+                        </div>
+
+                        <div class="ssl-detail">
+                            <span>Certificate Age</span>
+                            <strong>
+                                {% if ssl_result.get('certificate_age_days') is not none %}
+                                    {{ ssl_result.certificate_age_days }} days
+                                {% else %}
+                                    Unavailable
+                                {% endif %}
+                            </strong>
+                        </div>
+
+                        <div class="ssl-detail">
+                            <span>Expiry Status</span>
+                            <strong>{{ ssl_result.expiry_status or "Unknown" }}</strong>
+                        </div>
+
+                        <div class="ssl-detail">
+                            <span>TLS Protocol Version</span>
+                            <strong>{{ ssl_result.tls_version or "Unavailable" }}</strong>
+                        </div>
+
+                        <div class="ssl-detail">
+                            <span>Connected IP</span>
+                            <strong>{{ ssl_result.get('resolved_ip') or "Unavailable" }}</strong>
+                        </div>
+
+                    </div>
+
+                    {% if ssl_result.valid and ssl_result.days_remaining is not none %}
+
+                        <div class="ssl-expiry-card">
+
+                            <span class="ssl-expiry-label">Certificate Expiration</span>
+
+                            <strong>{{ ssl_result.days_remaining }} Days Remaining</strong>
+
+                            {% if ssl_result.days_remaining < 0 %}
+                                <p class="ssl-warning">Certificate has expired.</p>
+                            {% elif ssl_result.days_remaining <= 30 %}
+                                <p class="ssl-warning">Certificate is expiring soon.</p>
+                            {% else %}
+                                <p class="ssl-success-message">
+                                    Certificate is currently within its validity period.
+                                </p>
+                            {% endif %}
+
+                        </div>
+
+                    {% endif %}
+
+                    <div class="ssl-extra-section">
+
+                        <div class="ssl-extra-heading">
+                            <h3>Subject Alternative Names</h3>
+                            <span>{{ ssl_result.san_domains|length }} DNS Names</span>
+                        </div>
+
+                        {% if ssl_result.san_domains %}
+                            <ul class="ssl-san-list">
+                                {% for san in ssl_result.san_domains %}
+                                    <li>{{ san }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <p class="ssl-empty">
+                                No DNS Subject Alternative Names available.
+                            </p>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="ssl-extra-section">
+
+                        <div class="ssl-extra-heading">
+                            <h3>Certificate Chain Information</h3>
+                        </div>
+
+                        <div class="ssl-chain-grid">
+
+                            <div class="ssl-chain-item">
+                                <span>Chain Availability</span>
+                                {% if ssl_result.chain_available %}
+                                    <strong class="ssl-chain-success">Available</strong>
+                                {% else %}
+                                    <strong class="ssl-chain-warning">Unavailable</strong>
+                                {% endif %}
+                            </div>
+
+                            <div class="ssl-chain-item">
+                                <span>Reported Chain Length</span>
+                                <strong>
+                                    {{ ssl_result.chain_length
+                                       if ssl_result.chain_length is not none
+                                       else "Unavailable" }}
+                                </strong>
+                            </div>
+
+                        </div>
+
+                        <p class="ssl-chain-note">
+                            Chain length represents the number of certificate
+                            objects returned by the TLS library. It does not
+                            necessarily mean that a root certificate was included.
+                        </p>
+
+                    </div>
+
+                    {% if ssl_result.errors %}
+                        <div class="ssl-errors">
+                            <strong>SSL Analysis Warnings</strong>
+                            {% for error in ssl_result.errors %}
+                                <p>{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <p class="ssl-disclaimer">
+                        A valid SSL certificate confirms an authenticated
+                        encrypted connection. It does not guarantee that
+                        a website is legitimate or free from phishing.
+                    </p>
+
+                    {% endif %}
+
+                </section>
+
+            {% endif %}
+
+
+            <!-- VIRUSTOTAL REPUTATION -->
+            {% if vt_result and vt_result.enabled %}
+
+                <section class="result-card">
+
+                    <div class="section-heading">
+                        <span class="section-label">THREAT INTELLIGENCE</span>
+                        <h2>VirusTotal Reputation</h2>
+                        <span class="section-subtitle">
+                            Verdicts from security vendors in VirusTotal's database
+                        </span>
+                    </div>
+
+                    {% if vt_result.error %}
+
+                        <div class="dns-errors">
+                            <strong>VirusTotal lookup unavailable</strong>
+                            <p>{{ vt_result.error }}</p>
+                        </div>
+
+                    {% elif not vt_result.found %}
+
+                        <p class="ssl-chain-note">
+                            This URL has not been analyzed by VirusTotal yet, so
+                            there is no verdict. This does not mean it is safe.
+                        </p>
+
+                    {% else %}
+
+                        <div class="details-grid vt-grid">
+
+                            <div class="detail-box">
+                                <span>Malicious</span>
+                                <strong class="{{ 'vt-bad' if vt_result.malicious else 'vt-ok' }}">{{ vt_result.malicious }}</strong>
+                            </div>
+
+                            <div class="detail-box">
+                                <span>Suspicious</span>
+                                <strong class="{{ 'vt-warn' if vt_result.suspicious else 'vt-ok' }}">{{ vt_result.suspicious }}</strong>
+                            </div>
+
+                            <div class="detail-box">
+                                <span>Harmless</span>
+                                <strong>{{ vt_result.harmless }}</strong>
+                            </div>
+
+                            <div class="detail-box">
+                                <span>Undetected</span>
+                                <strong>{{ vt_result.undetected }}</strong>
+                            </div>
+
+                        </div>
+
+                        <div class="detail-row">
+                            <span>Last analysis</span>
+                            <strong>{{ vt_result.last_analysis_date or "Unknown" }}</strong>
+                        </div>
+
+                        {% if vt_result.permalink %}
+                            <div class="detail-row">
+                                <span>Full report</span>
+                                <strong>
+                                    <a href="{{ vt_result.permalink }}"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="vt-link">View on VirusTotal ↗</a>
+                                </strong>
+                            </div>
+                        {% endif %}
+
+                    {% endif %}
+
+                    <p class="ssl-disclaimer">
+                        The analyzed URL was looked up on VirusTotal, a
+                        third-party service. Zero detections does not prove
+                        that a URL is safe.
+                    </p>
+
+                </section>
+
+            {% endif %}
+
+
+            <!-- THREAT INDICATORS -->
+            <section class="result-card">
+
+                <div class="section-heading">
+                    <span class="section-label">THREAT INDICATORS</span>
+                    <h2>Detected Indicators</h2>
+                </div>
+
+                <div class="indicator-count">
+                    {{ result.indicators|length if result.indicators else 0 }} Found
+                </div>
+
+                {% if result.indicators %}
+                    <ul class="indicator-list">
+                        {% for indicator in result.indicators %}
+                            <li>{{ indicator }}</li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="safe-message">
+                        No suspicious indicators were detected by the
+                        current analysis rules. This does not guarantee
+                        that the URL is safe.
+                    </p>
+                {% endif %}
+
+            </section>
+
+
+            <!-- ANALYSIS NOTES -->
+            {% if result.notes %}
+
+                <section class="result-card">
+
+                    <div class="section-heading">
+                        <span class="section-label">ANALYSIS NOTES</span>
+                        <h2>Additional Information</h2>
+                    </div>
+
+                    <ul class="notes-list">
+                        {% for note in result.notes %}
+                            <li>{{ note }}</li>
+                        {% endfor %}
+                    </ul>
+
+                </section>
+
+            {% endif %}
+
+            <div class="report-disclaimer">
+                <p>
+                    PhishGuard uses heuristic-based analysis.
+                    A low risk score does not guarantee that a URL is safe.
+                    Always verify suspicious links before interacting with them.
+                </p>
+            </div>
+
+            {% if history_note %}
+                <p class="history-note">{{ history_note }}</p>
+            {% endif %}
+
+        {% endif %}
+
+        <div class="report-actions">
+            <a href="/" class="back-button">← Analyze Another URL</a>
+
+            {% if report_token %}
+                <a href="{{ url_for('download_report', token=report_token) }}"
+                   class="download-button">Download PDF report</a>
+            {% endif %}
+        </div>
+
+    </main>
+
+    <footer class="footer">
+        <p>© 2026 PhishGuard. Built for cybersecurity analysis.</p>
+    </footer>
+
+</body>
+
+</html>
