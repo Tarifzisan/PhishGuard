@@ -1,10 +1,21 @@
 # 🛡️ PhishGuard — URL Security Analyzer
 
-**PhishGuard** is a web-based URL security analysis tool designed to identify potentially malicious and suspicious URLs using a combination of custom security analysis and VirusTotal threat intelligence.
+\<p align="center">
+&#x20; \<b>A Smart URL Security Analysis Tool for Detecting Phishing and Malicious Websites\</b>
+\</p>
 
-It analyzes multiple URL and domain-level security signals to help users understand potential phishing and malicious website risks through a simple, user-friendly dashboard.
+\<p align="center">
+&#x20; Analyze suspicious URLs using custom security checks and VirusTotal threat intelligence.
+\</p>
 
-\<p align="center">   \<a href="[https://phishguard-qvik.onrender.com](https://phishguard-qvik.onrender.com)">     \<img src="[https://img.shields.io/badge/Live%20Demo-PhishGuard-brightgreen?style=for-the-badge&logo=render](https://img.shields.io/badge/Live%20Demo-PhishGuard-brightgreen?style=for-the-badge\&logo=render)" alt="Live Demo">   \</a>   \<img src="[https://img.shields.io/badge/Python-3.14%2B-blue?style=for-the-badge&logo=python](https://img.shields.io/badge/Python-3.14%2B-blue?style=for-the-badge\&logo=python)" alt="Python">   \<img src="[https://img.shields.io/badge/Flask-3.1-black?style=for-the-badge&logo=flask](https://img.shields.io/badge/Flask-3.1-black?style=for-the-badge\&logo=flask)" alt="Flask">   \<img src="[https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge](https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge)" alt="Tests Passed"> \</p>
+\<p align="center">
+&#x20; \<a href="[https://phishguard-qvik.onrender.com](https://phishguard-qvik.onrender.com)">
+&#x20;   \<img src="[https://img.shields.io/badge/Live%20Demo-PhishGuard-brightgreen?style=for-the-badge&logo=render](https://img.shields.io/badge/Live%20Demo-PhishGuard-brightgreen?style=for-the-badge\&logo=render)" alt="Live Demo">
+&#x20; \</a>
+&#x20; \<img src="[https://img.shields.io/badge/Python-3.14%2B-blue?style=for-the-badge&logo=python](https://img.shields.io/badge/Python-3.14%2B-blue?style=for-the-badge\&logo=python)" alt="Python">
+&#x20; \<img src="[https://img.shields.io/badge/Flask-3.1-black?style=for-the-badge&logo=flask](https://img.shields.io/badge/Flask-3.1-black?style=for-the-badge\&logo=flask)" alt="Flask">
+&#x20; \<img src="[https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge](https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge)" alt="Tests Passed">
+\</p>
 
 ---
 
@@ -14,31 +25,43 @@ It analyzes multiple URL and domain-level security signals to help users underst
 
 **Live URL:** [https://phishguard-qvik.onrender.com](https://phishguard-qvik.onrender.com)
 
-> **Note:** The application is hosted on Render's free instance. It may take some time to wake up after a period of inactivity.
+> Note: The application is hosted on Render's free instance. It may take some time to wake up after a period of inactivity.
+
+---
+
+## 📖 About the Project
+
+**PhishGuard** is a web-based URL security analysis tool designed to identify potentially malicious and suspicious URLs using a combination of custom security analysis and VirusTotal threat intelligence.
+
+It analyzes multiple URL and domain-level security signals to help users understand potential phishing and malicious website risks through a simple, user-friendly dashboard.
 
 ---
 
 ## ✨ Key Features
 
-| Feature                   | Description                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------------- |
-| 🔍 Custom URL Analysis    | Evaluates URL characteristics and suspicious patterns using a custom analysis engine.       |
-| 🦠 VirusTotal Integration | Retrieves URL threat intelligence through the VirusTotal API when an API key is configured. |
-| 🌐 DNS Analysis           | Performs DNS lookups to gather domain-related information.                                  |
-| 🔒 SSL/TLS Analysis       | Checks SSL certificate signals to identify potential security concerns.                     |
-| ⚠️ Risk Assessment        | Combines multiple security signals to generate an overall URL risk assessment.              |
-| 📋 Scan History           | Maintains scan history using hostname, score, and timestamp without storing complete URLs.  |
-| 📄 PDF Reports            | Generates downloadable PDF reports containing scan results.                                 |
-| ⚡ Parallel Analysis       | Runs independent analysis tasks concurrently to improve responsiveness.                     |
-| 🚀 Caching                | Uses caching to reduce repeated analysis operations.                                        |
-| 🛡️ Security Headers      | Implements browser security headers to improve application security.                        |
+| Feature                       | Description                                                                                 |
+| :---------------------------- | :------------------------------------------------------------------------------------------ |
+| 🔍 **Custom URL Analysis**    | Evaluates URL characteristics and suspicious patterns using a custom analysis engine.       |
+| 🦠 **VirusTotal Integration** | Retrieves URL threat intelligence through the VirusTotal API when an API key is configured. |
+| 🌐 **DNS Analysis**           | Performs DNS lookups to gather domain-related information.                                  |
+| 🔒 **SSL/TLS Analysis**       | Checks SSL certificate signals to identify potential security concerns.                     |
+| ⚠️ **Risk Assessment**        | Combines multiple security signals to generate an overall URL risk assessment.              |
+| 📋 **Scan History**           | Maintains scan history using hostname, score, and timestamp without storing complete URLs.  |
+| 📄 **PDF Reports**            | Generates downloadable PDF reports containing scan results.                                 |
+| ⚡ **Parallel Analysis**       | Runs independent analysis tasks concurrently to improve responsiveness.                     |
+| 🚀 **Caching**                | Uses caching to reduce repeated analysis operations.                                        |
+| 🛡️ **Security Headers**      | Implements browser security headers to improve application security.                        |
 
 ---
 
 ## 🛠️ Technology Stack
 
+\<p align="center">
+&#x20; \<img src="[https://skillicons.dev/icons?i=python,flask,html,css,js,git,github,linux](https://skillicons.dev/icons?i=python,flask,html,css,js,git,github,linux)" alt="Technology Stack">
+\</p>
+
 | Category             | Technologies          |
-| -------------------- | --------------------- |
+| :------------------- | :-------------------- |
 | Programming Language | Python                |
 | Backend Framework    | Flask                 |
 | Frontend             | HTML, CSS, JavaScript |
@@ -57,21 +80,21 @@ It analyzes multiple URL and domain-level security signals to help users underst
 
 ## 📸 Application Preview
 
-\<!-- Replace the placeholders with actual GitHub image URLs after uploading screenshots. -->
+\<!-- Upload screenshots to the screenshots directory and uncomment the corresponding image links. -->
 
-### Homepage
+### 🏠 Homepage
 
 \<!-- ![PhishGuard Homepage]\(screenshots/homepage.png) -->
 
-### URL Scan Results
+### 🔍 URL Scan Results
 
 \<!-- ![PhishGuard Scan Results]\(screenshots/scan-results.png) -->
 
-### Scan History
+### 📋 Scan History
 
 \<!-- ![PhishGuard Scan History]\(screenshots/history.png) -->
 
-### PDF Report
+### 📄 PDF Report
 
 \<!-- ![PhishGuard PDF Report]\(screenshots/pdf-report.png) -->
 
@@ -131,7 +154,7 @@ VIRUSTOTAL_API_KEY=your_virustotal_api_key
 
 Get your API key from [VirusTotal](https://www.virustotal.com/).
 
-> **Security Notice:** Never commit your `.env` file or expose your API key publicly.
+> 🔐 **Security Notice:** Never commit your `.env` file or expose your API key publicly.
 
 ### 5. Run the Application
 
@@ -160,15 +183,17 @@ pytest -q
 ### Test Results
 
 \<details>
-\<summary>\<b>Latest Local Test Results — 218 Passed\</b>\</summary>
+\<summary>\<b>✅ Latest Local Test Results — 218 Passed\</b>\</summary>
 
 ```text
 218 passed in 3.92s
 ```
 
-- Total tests passed: 218
-- Failed tests: 0
-- Execution time: 3.92 seconds
+| Metric             |    Result    |
+| :----------------- | :----------: |
+| Total Tests Passed |      218     |
+| Failed Tests       |       0      |
+| Execution Time     | 3.92 seconds |
 
 \</details>
 
@@ -225,9 +250,12 @@ PhishGuard/
 
 ## 🚀 Deployment
 
-PhishGuard is deployed on [Render](https://render.com/) using Gunicorn as its production WSGI server.
+PhishGuard is deployed on Render using Gunicorn as its production WSGI server.
 
-**Production URL:** [https://phishguard-qvik.onrender.com](https://phishguard-qvik.onrender.com)
+- **Hosting Platform:** Render
+- **Application Framework:** Flask
+- **Production Server:** Gunicorn
+- **Production URL:** [https://phishguard-qvik.onrender.com](https://phishguard-qvik.onrender.com)
 
 ---
 
@@ -246,7 +274,8 @@ PhishGuard is intended for educational purposes, cybersecurity awareness, and de
 ## 👨‍💻 Author
 
 \<p align="center">
-&#x20; \<b>Tarif Bin Belal (Zisan)\</b>\<br>
+&#x20; \<b>Tarif Bin Belal (Zisan)\</b>
+&#x20; \<br>
 &#x20; Cybersecurity Enthusiast | CTF Player | CSE Student
 \</p>
 
@@ -262,8 +291,14 @@ PhishGuard is intended for educational purposes, cybersecurity awareness, and de
 &#x20; \</a>
 \</p>
 
+\<p align="center">
+&#x20; \<b>Built with curiosity and a passion for cybersecurity. 🛡️\</b>
+\</p>
+
 ---
 
 \<p align="center">
-&#x20; \<b>Built with curiosity and a passion for cybersecurity. 🛡️\</b>
+&#x20; ⭐ If you find PhishGuard useful, consider giving this repository a star!
+&#x20; \<br>\<br>
+&#x20; \<b>© 2026 Tarif Bin Belal (Zisan) | PhishGuard\</b>
 \</p>
