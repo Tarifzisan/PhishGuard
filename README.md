@@ -1,31 +1,20 @@
 # 🛡️ PhishGuard — URL Security Analyzer
 
-\<p align="center">
-&#x20; \<b>A Smart URL Security Analysis Tool for Detecting Phishing and Malicious Websites\</b>
-\</p>
+**A Smart URL Security Analysis Tool for Detecting Phishing and Malicious Websites**
 
-\<p align="center">
-&#x20; Analyze suspicious URLs using custom security checks and VirusTotal threat intelligence.
-\</p>
+Analyze suspicious URLs using custom security checks and VirusTotal threat intelligence.
 
-\<p align="center">
-&#x20; \<a href="[https://phishguard-qvik.onrender.com](https://phishguard-qvik.onrender.com)">
-&#x20;   \<img src="[https://img.shields.io/badge/Live%20Demo-PhishGuard-brightgreen?style=for-the-badge&logo=render](https://img.shields.io/badge/Live%20Demo-PhishGuard-brightgreen?style=for-the-badge\&logo=render)" alt="Live Demo">
-&#x20; \</a>
-&#x20; \<img src="[https://img.shields.io/badge/Python-3.14%2B-blue?style=for-the-badge&logo=python](https://img.shields.io/badge/Python-3.14%2B-blue?style=for-the-badge\&logo=python)" alt="Python">
-&#x20; \<img src="[https://img.shields.io/badge/Flask-3.1-black?style=for-the-badge&logo=flask](https://img.shields.io/badge/Flask-3.1-black?style=for-the-badge\&logo=flask)" alt="Flask">
-&#x20; \<img src="[https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge](https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge)" alt="Tests Passed">
-\</p>
+\<p align="center">   \<a href="[https://phishguard-qvik.onrender.com](https://phishguard-qvik.onrender.com)">     \<img src="[https://img.shields.io/badge/Live%20Demo-PhishGuard-brightgreen?style=for-the-badge&logo=render](https://img.shields.io/badge/Live%20Demo-PhishGuard-brightgreen?style=for-the-badge\&logo=render)" alt="Live Demo">   \</a>   \<img src="[https://img.shields.io/badge/Python-3.14%2B-blue?style=for-the-badge&logo=python](https://img.shields.io/badge/Python-3.14%2B-blue?style=for-the-badge\&logo=python)" alt="Python">   \<img src="[https://img.shields.io/badge/Flask-3.1-black?style=for-the-badge&logo=flask](https://img.shields.io/badge/Flask-3.1-black?style=for-the-badge\&logo=flask)" alt="Flask">   \<img src="[https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge](https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge)" alt="Tests Passed"> \</p>
 
 ---
 
 ## 🌐 Live Demo
 
-\<p align="center">   \<a href="[https://phishguard-qvik.onrender.com](https://phishguard-qvik.onrender.com)">     \<img src="[https://img.shields.io/badge/OPEN%20PHISHGUARD-Live%20Application-00C853?style=for-the-badge&logo=render](https://img.shields.io/badge/OPEN%20PHISHGUARD-Live%20Application-00C853?style=for-the-badge\&logo=render)" alt="Open PhishGuard">   \</a> \</p>
+🚀 [**OPEN PHISHGUARD — Live Application**](https://phishguard-qvik.onrender.com)
 
 **Live URL:** [https://phishguard-qvik.onrender.com](https://phishguard-qvik.onrender.com)
 
-> Note: The application is hosted on Render's free instance. It may take some time to wake up after a period of inactivity.
+> **Note:** The application is hosted on Render's free instance. It may take some time to wake up after a period of inactivity.
 
 ---
 
@@ -34,6 +23,8 @@
 **PhishGuard** is a web-based URL security analysis tool designed to identify potentially malicious and suspicious URLs using a combination of custom security analysis and VirusTotal threat intelligence.
 
 It analyzes multiple URL and domain-level security signals to help users understand potential phishing and malicious website risks through a simple, user-friendly dashboard.
+
+The primary goal of PhishGuard is to make URL security analysis more accessible while helping users improve their cybersecurity awareness.
 
 ---
 
@@ -80,7 +71,7 @@ It analyzes multiple URL and domain-level security signals to help users underst
 
 ## 📸 Application Preview
 
-\<!-- Upload screenshots to the screenshots directory and uncomment the corresponding image links. -->
+\<!-- Upload your actual screenshots to the screenshots directory and uncomment the image links below. -->
 
 ### 🏠 Homepage
 
@@ -172,7 +163,7 @@ http://127.0.0.1:5000
 
 ## 🧪 Running Tests
 
-PhishGuard includes an automated test suite using pytest.
+PhishGuard includes an automated test suite using **pytest**.
 
 Run the complete test suite:
 
@@ -187,15 +178,17 @@ pytest -q
 
 ```text
 218 passed in 3.92s
+
+Total tests passed: 218
+Failed tests: 0
+Execution time: 3.92 seconds
 ```
 
-| Metric             |    Result    |
-| :----------------- | :----------: |
-| Total Tests Passed |      218     |
-| Failed Tests       |       0      |
-| Execution Time     | 3.92 seconds |
-
 \</details>
+
+\<p align="center">
+&#x20; \<img src="[https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge&logo=pytest](https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge\&logo=pytest)" alt="218 Tests Passed">
+\</p>
 
 ---
 
@@ -250,7 +243,7 @@ PhishGuard/
 
 ## 🚀 Deployment
 
-PhishGuard is deployed on Render using Gunicorn as its production WSGI server.
+PhishGuard is deployed on **Render** using **Gunicorn** as its production WSGI server.
 
 - **Hosting Platform:** Render
 - **Application Framework:** Flask
@@ -273,11 +266,9 @@ PhishGuard is intended for educational purposes, cybersecurity awareness, and de
 
 ## 👨‍💻 Author
 
-\<p align="center">
-&#x20; \<b>Tarif Bin Belal (Zisan)\</b>
-&#x20; \<br>
-&#x20; Cybersecurity Enthusiast | CTF Player | CSE Student
-\</p>
+### Tarif Bin Belal (Zisan)
+
+**Cybersecurity Enthusiast | CTF Player | CSE Student**
 
 \<p align="center">
 &#x20; \<a href="[https://github.com/Tarifzisan](https://github.com/Tarifzisan)">
@@ -299,6 +290,8 @@ PhishGuard is intended for educational purposes, cybersecurity awareness, and de
 
 \<p align="center">
 &#x20; ⭐ If you find PhishGuard useful, consider giving this repository a star!
-&#x20; \<br>\<br>
-&#x20; \<b>© 2026 Tarif Bin Belal (Zisan) | PhishGuard\</b>
+\</p>
+
+\<p align="center">
+&#x20; © 2026 Tarif Bin Belal (Zisan) | PhishGuard
 \</p>
