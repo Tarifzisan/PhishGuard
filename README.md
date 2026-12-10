@@ -98,25 +98,6 @@ The application provides a simple, user-friendly dashboard where users can:
 
 ---
 
-## 📸 Application Preview
-
-### 🏠 Homepage
-
-![PhishGuard Homepage](screenshots/homepage.png)
-
-### 🔍 URL Scan Results
-
-![PhishGuard Scan Results](screenshots/scan-results.png)
-
-### 📋 Scan History
-
-![PhishGuard Scan History](screenshots/history.png)
-
-### 📄 PDF Report
-
-![PhishGuard PDF Report](screenshots/pdf-report.png)
-
----
 
 ## ⚙️ Installation & Setup
 
