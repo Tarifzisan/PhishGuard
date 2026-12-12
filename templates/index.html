@@ -1,117 +1,113 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PhishGuard | URL Security Scanner</title>
+{% extends "base.html" %}
+{% set active_page = "scan" %}
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
+{% block title %}PhishGuard | Check a link before you open it{% endblock %}
 
-<body>
+{% block content %}
 
-    <nav class="navbar">
-        <a href="/" class="brand">
-            <span class="brand-icon">P</span>
-            PhishGuard
-        </a>
+    <section class="hero">
 
-        <div class="nav-right">
-            <a href="/history" class="nav-link">History</a>
-            <span class="nav-label">URL SECURITY ANALYZER</span>
-        </div>
-    </nav>
+        <h1>Check a link before you open it.</h1>
 
-    <main class="container">
+        <p class="lead">
+            PhishGuard examines the link itself, its domain, its security
+            certificate and, if you set it up, VirusTotal. The page behind the
+            link is never opened.
+        </p>
 
-        <section class="hero">
-            <span class="eyebrow">CYBERSECURITY • THREAT ANALYSIS</span>
+        <form class="check-form" action="/" method="POST">
 
-            <h1>Detect Threats.<br><span>Stay Protected.</span></h1>
+            <label for="url">Link to check</label>
 
-            <p>
-                Analyze suspicious URLs and identify potential phishing indicators
-                with PhishGuard's URL analysis engine.
+            <div class="check-row">
+                <input
+                    type="text"
+                    id="url"
+                    name="url"
+                    placeholder="https://example.com/login"
+                    maxlength="2048"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    inputmode="url"
+                    required
+                    autofocus
+                >
+                <button type="submit" class="button">Check link</button>
+            </div>
+
+        </form>
+
+        <p class="hint">
+            Results are warning signs, not a verdict. Only the link text, DNS
+            records and the TLS certificate are inspected.
+            {% if vt_enabled %}
+                The link is also looked up in VirusTotal's database, a third-party service.
+            {% endif %}
+        </p>
+
+    </section>
+
+    <div class="info-grid">
+
+        <section class="block" aria-labelledby="checks-title">
+            <h2 id="checks-title">What gets checked</h2>
+
+            <dl class="plain-list">
+                <div>
+                    <dt>Link structure</dt>
+                    <dd>Length, protocol, port, hidden <code>@</code> tricks, shortened links, unusual endings and look-alike characters.</dd>
+                </div>
+                <div>
+                    <dt>Brand look-alikes</dt>
+                    <dd>Domains that imitate well-known brands, such as <code>paypa1</code> or <code>g00gle</code>.</dd>
+                </div>
+                <div>
+                    <dt>DNS records</dt>
+                    <dd>Address, mail and name-server records of the domain.</dd>
+                </div>
+                <div>
+                    <dt>Security certificate</dt>
+                    <dd>Whether the certificate is valid, who issued it and how recently.</dd>
+                </div>
+                {% if vt_enabled %}
+                <div>
+                    <dt>VirusTotal</dt>
+                    <dd>What security vendors say about this exact link.</dd>
+                </div>
+                {% endif %}
+            </dl>
+        </section>
+
+        <section class="block" aria-labelledby="score-title">
+            <h2 id="score-title">How the score works</h2>
+
+            <p class="block-note">
+                Each warning sign adds points, up to 100. The total places the link
+                on this scale.
+            </p>
+
+            <div class="scale-legend">
+                <div class="scale-item scale-low">
+                    <strong>Low</strong>
+                    <span>0 to 29</span>
+                </div>
+                <div class="scale-item scale-medium">
+                    <strong>Medium</strong>
+                    <span>30 to 59</span>
+                </div>
+                <div class="scale-item scale-high">
+                    <strong>High</strong>
+                    <span>60 to 100</span>
+                </div>
+            </div>
+
+            <p class="block-note">
+                A low score means few warning signs were found. It never proves that
+                a link is safe.
             </p>
         </section>
 
-        <section class="scanner-card">
+    </div>
 
-            <div class="card-heading">
-                <div>
-                    <span class="section-label">URL SCANNER</span>
-                    <h2>Analyze a URL</h2>
-                </div>
-
-                <span class="status"><span></span> SYSTEM ONLINE</span>
-            </div>
-
-            <form action="/" method="POST">
-
-                <label for="url">Enter the URL you want to inspect</label>
-
-                <div class="input-group">
-                    <span class="input-icon" aria-hidden="true">↗</span>
-
-                    <input
-                        type="text"
-                        id="url"
-                        name="url"
-                        placeholder="https://example.com"
-                        maxlength="2048"
-                        autocomplete="off"
-                        autocapitalize="off"
-                        spellcheck="false"
-                        inputmode="url"
-                        required
-                        autofocus
-                    >
-
-                    <button type="submit">Analyze URL <span aria-hidden="true">→</span></button>
-                </div>
-
-            </form>
-
-            <div class="scanner-note">
-                <span aria-hidden="true">ⓘ</span>
-                This tool performs heuristic URL analysis. Results are indicators,
-                not a guarantee that a website is safe or malicious. The URL is
-                never opened or visited; only its DNS records and TLS certificate
-                are checked.
-                {% if vt_enabled %}
-                The URL is also looked up in VirusTotal's database, a third-party service.
-                {% endif %}
-            </div>
-
-        </section>
-
-        <section class="feature-grid">
-
-            <div class="feature-card">
-                <span class="feature-icon" aria-hidden="true">⌕</span>
-                <h3>URL Inspection</h3>
-                <p>Inspect URL structure and identify suspicious patterns.</p>
-            </div>
-
-            <div class="feature-card">
-                <span class="feature-icon" aria-hidden="true">◈</span>
-                <h3>Risk Assessment</h3>
-                <p>Evaluate suspicious indicators using a risk scoring system.</p>
-            </div>
-
-            <div class="feature-card">
-                <span class="feature-icon" aria-hidden="true">▤</span>
-                <h3>Detailed Reports</h3>
-                <p>Review detected indicators and analysis results.</p>
-            </div>
-
-        </section>
-
-    </main>
-
-    <footer>
-        <p>PhishGuard © 2026 · Built for Cybersecurity Research &amp; Education</p>
-    </footer>
-
-</body>
-</html>
+{% endblock %}

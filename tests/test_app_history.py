@@ -184,4 +184,4 @@ def test_report_says_when_database_fails(client, tmp_path, monkeypatch):
 
     page = note(client, "https://example.com")
 
-    assert "could not be written" in page and "Security Overview" in page
+    assert "could not be written" in page and "Security overview" in page

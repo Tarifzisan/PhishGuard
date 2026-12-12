@@ -51,7 +51,7 @@ def test_slow_lookups_run_at_the_same_time(client, monkeypatch):
     assert elapsed < 0.7                      # sequential would take about 0.9 s
     assert "203.0.113.9" in page              # DNS result arrived
     assert "TLSv1.3" in page                  # SSL result arrived
-    assert "VirusTotal Reputation" in page    # VirusTotal result arrived
+    assert "VirusTotal reputation" in page    # VirusTotal result arrived
 
 
 def test_results_are_still_combined_correctly(client, monkeypatch):
@@ -65,7 +65,7 @@ def test_results_are_still_combined_correctly(client, monkeypatch):
     page = scan(client, "https://secure-login.example.xyz/verify").get_data(as_text=True)
 
     # 25 (heuristics) + 15 (young certificate + keywords) + 30 (VirusTotal) = 70
-    assert "70/100" in page and "High Risk" in page
+    assert "70/100" in page and "High risk" in page
 
 
 @pytest.mark.parametrize(
@@ -87,7 +87,7 @@ def test_one_failing_lookup_does_not_break_the_report(client, monkeypatch, broke
     assert response.status_code == 200
     assert message in page
     assert "secret internal detail" not in page
-    assert "Security Overview" in page
+    assert "Security overview" in page
 
 
 def test_failing_virustotal_is_skipped(client, monkeypatch):
@@ -98,7 +98,7 @@ def test_failing_virustotal_is_skipped(client, monkeypatch):
     response = scan(client)
 
     assert response.status_code == 200
-    assert "VirusTotal Reputation" not in response.get_data(as_text=True)
+    assert "VirusTotal reputation" not in response.get_data(as_text=True)
 
 
 def test_ip_scan_runs_no_dns_or_ssl_jobs(client, monkeypatch):
