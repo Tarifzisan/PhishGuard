@@ -8,8 +8,8 @@
     <header class="page-head">
         <h1>Scan history</h1>
         <p class="lead">
-            Hostname, score and date of recent checks. Full links are never saved.
-            The history is stored on the server that runs PhishGuard.
+            Hostname, score and date of checks made from this browser. Full links
+            are never saved, and nobody else can see this list.
         </p>
     </header>
 
@@ -78,6 +78,11 @@
                 </tbody>
             </table>
         </div>
+
+        <p class="history-note">
+            This list is tied to this browser by a random anonymous cookie. Another
+            browser or device, or clearing your cookies, starts a new history.
+        </p>
 
     {% endif %}
 

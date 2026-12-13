@@ -1,14 +1,17 @@
 """
-Local scan history (SQLite, standard library only).
+Scan history (SQLite, standard library only), kept PER VISITOR.
 
 Privacy: full URLs are NEVER stored. Only the hostname, score, risk level,
-a few counters and the scan time are saved, in a file on this computer.
+a few counters and the scan time are saved, in a file on the server.
+Every browser gets a random anonymous id (a cookie). Only a SHA-256 hash of
+that id is stored, and each visitor can read and clear only their own rows.
 History is skipped for private/loopback addresses and for failed scans, and
 it can be turned off with PHISHGUARD_HISTORY=0.
 
 History must never break a scan, so every database error is swallowed.
 """
 
+import hashlib
 import logging
 import os
 import sqlite3
@@ -19,7 +22,8 @@ from modules.virustotal import NON_PUBLIC_IP_TYPES
 
 log = logging.getLogger("phishguard.history")
 
-MAX_ROWS = 500
+MAX_ROWS = 200          # kept per visitor
+MAX_TOTAL_ROWS = 5000   # kept in the whole database
 DEFAULT_LIMIT = 100
 
 SCHEMA = """
@@ -31,9 +35,16 @@ CREATE TABLE IF NOT EXISTS scans (
     risk_level TEXT NOT NULL,
     indicator_count INTEGER NOT NULL,
     brand_match TEXT,
-    vt_malicious INTEGER
+    vt_malicious INTEGER,
+    visitor TEXT NOT NULL DEFAULT ''
 )
 """
+
+# Columns shown to the page (never the visitor hash)
+PUBLIC_COLUMNS = (
+    "id, scanned_at, hostname, score, risk_level, indicator_count, "
+    "brand_match, vt_malicious"
+)
 
 
 _last_error = None  # most recent failure, shown on the history page
@@ -73,6 +84,30 @@ def _db_path():
     return os.path.join(project_root, "data", "phishguard.db")
 
 
+def visitor_key(token):
+    """What is stored for a visitor: a hash, never the cookie value itself."""
+    return hashlib.sha256(("phishguard-visitor:" + str(token)).encode("utf-8")).hexdigest()
+
+
+def _ensure_schema(connection):
+    """Create the table, and upgrade databases made before per-visitor history."""
+    connection.execute(SCHEMA)
+
+    columns = {row["name"] for row in connection.execute("PRAGMA table_info(scans)")}
+
+    if "visitor" not in columns:
+        try:
+            connection.execute(
+                "ALTER TABLE scans ADD COLUMN visitor TEXT NOT NULL DEFAULT ''"
+            )
+        except sqlite3.OperationalError:
+            pass  # another request upgraded it at the same moment
+
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_scans_visitor ON scans (visitor, id)"
+    )
+
+
 def _connect():
     path = _db_path()
     folder = os.path.dirname(path)
@@ -82,12 +117,12 @@ def _connect():
 
     connection = sqlite3.connect(path, timeout=5)
     connection.row_factory = sqlite3.Row
-    connection.execute(SCHEMA)
+    _ensure_schema(connection)
 
     return connection
 
 
-def save_scan(result, vt_result=None):
+def save_scan(result, vt_result=None, *, visitor=""):
     """
     Save one scan. Returns (row_id, reason): row_id is None when nothing was
     saved, and reason then says why, so the report page can tell the user.
@@ -116,8 +151,8 @@ def save_scan(result, vt_result=None):
 
             cursor = connection.execute(
                 "INSERT INTO scans (scanned_at, hostname, score, risk_level, "
-                "indicator_count, brand_match, vt_malicious) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "indicator_count, brand_match, vt_malicious, visitor) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
                     str(result["hostname"])[:253],
@@ -126,13 +161,20 @@ def save_scan(result, vt_result=None):
                     len(result.get("indicators") or []),
                     result.get("brand_match"),
                     vt_malicious,
+                    visitor,
                 ),
             )
 
+            # Keep each visitor's newest rows, then cap the whole database.
+            connection.execute(
+                "DELETE FROM scans WHERE visitor = ? AND id NOT IN "
+                "(SELECT id FROM scans WHERE visitor = ? ORDER BY id DESC LIMIT ?)",
+                (visitor, visitor, MAX_ROWS),
+            )
             connection.execute(
                 "DELETE FROM scans WHERE id NOT IN "
                 "(SELECT id FROM scans ORDER BY id DESC LIMIT ?)",
-                (MAX_ROWS,),
+                (MAX_TOTAL_ROWS,),
             )
 
             row_id = cursor.lastrowid
@@ -145,20 +187,22 @@ def save_scan(result, vt_result=None):
         return None, "the history database could not be written (see the warning in the terminal)"
 
 
-def record_scan(result, vt_result=None):
+def record_scan(result, vt_result=None, *, visitor=""):
     """Save one scan. Returns the new row id, or None if nothing was saved."""
-    return save_scan(result, vt_result)[0]
+    return save_scan(result, vt_result, visitor=visitor)[0]
 
 
-def recent_scans(limit=DEFAULT_LIMIT):
-    """Newest scans first. Returns [] if history is off or unavailable."""
+def recent_scans(limit=DEFAULT_LIMIT, *, visitor=""):
+    """One visitor's scans, newest first. [] if history is off or unavailable."""
     if not history_enabled():
         return []
 
     try:
         with closing(_connect()) as connection:
             rows = connection.execute(
-                "SELECT * FROM scans ORDER BY id DESC LIMIT ?", (int(limit),)
+                f"SELECT {PUBLIC_COLUMNS} FROM scans WHERE visitor = ? "
+                "ORDER BY id DESC LIMIT ?",
+                (visitor, int(limit)),
             ).fetchall()
 
         return [dict(row) for row in rows]
@@ -168,11 +212,13 @@ def recent_scans(limit=DEFAULT_LIMIT):
         return []
 
 
-def clear_history():
-    """Delete all saved scans. Returns how many rows were removed."""
+def clear_history(*, visitor=""):
+    """Delete ONE visitor's scans. Returns how many rows were removed."""
     try:
         with closing(_connect()) as connection, connection:
-            return connection.execute("DELETE FROM scans").rowcount
+            return connection.execute(
+                "DELETE FROM scans WHERE visitor = ?", (visitor,)
+            ).rowcount
 
     except (sqlite3.Error, OSError) as error:
         _failed(error)

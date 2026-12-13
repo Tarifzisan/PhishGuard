@@ -1,5 +1,7 @@
 import ipaddress
 import os
+import re
+import secrets
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
 
@@ -8,6 +10,7 @@ from flask import (
     Flask,
     Response,
     abort,
+    make_response,
     redirect,
     render_template,
     request,
@@ -26,6 +29,7 @@ from modules.history import (
     last_error,
     recent_scans,
     save_scan,
+    visitor_key,
 )
 from modules.report import build_pdf, get_report, report_filename, save_report
 from modules.ssl_checker import check_ssl_certificate
@@ -34,6 +38,11 @@ from modules.virustotal import lookup_url, should_check_virustotal
 load_dotenv()
 
 MAX_URL_LENGTH = 2048
+
+# Each browser gets a random anonymous id so it only ever sees its own history.
+VISITOR_COOKIE = "pg_visitor"
+VISITOR_MAX_AGE = 60 * 60 * 24 * 365
+VISITOR_PATTERN = re.compile(r"[A-Za-z0-9_-]{32,64}")
 
 app = Flask(__name__)
 
@@ -89,6 +98,19 @@ def ip_ssl_placeholder(hostname):
         "skipped": True,
         "errors": [],
     }
+
+
+def visitor_token():
+    """The visitor id from the cookie, or None if missing or malformed."""
+    token = request.cookies.get(VISITOR_COOKIE, "")
+
+    return token if VISITOR_PATTERN.fullmatch(token) else None
+
+
+def is_https_request():
+    forwarded = request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
+
+    return request.is_secure or forwarded == "https"
 
 
 def is_same_origin_request():
@@ -213,7 +235,8 @@ def home():
 
         # Save hostname/score only (never the full URL). A failure never breaks
         # the scan; the report tells the user whether it was saved.
-        saved_id, skip_reason = save_scan(result, vt_result)
+        token = visitor_token() or secrets.token_urlsafe(24)
+        saved_id, skip_reason = save_scan(result, vt_result, visitor=visitor_key(token))
 
         if saved_id:
             history_note = "Saved to scan history (hostname and score only; the URL is not stored)."
@@ -231,7 +254,7 @@ def home():
                 "vt": vt_result,
             })
 
-        return render_template(
+        response = make_response(render_template(
             "result.html",
             result=result,
             dns_result=dns_result,
@@ -239,7 +262,20 @@ def home():
             vt_result=vt_result,
             report_token=report_token,
             history_note=history_note,
-        )
+        ))
+
+        # The cookie is only set when a scan was actually saved to history.
+        if saved_id:
+            response.set_cookie(
+                VISITOR_COOKIE,
+                token,
+                max_age=VISITOR_MAX_AGE,
+                httponly=True,
+                samesite="Lax",
+                secure=is_https_request(),
+            )
+
+        return response
 
     return render_template(
         "index.html",
@@ -273,14 +309,18 @@ def download_report(token):
 
 @app.route("/history")
 def history():
-    scans = recent_scans()
+    token = visitor_token()
+    scans = recent_scans(visitor=visitor_key(token)) if token else []
 
-    return render_template(
+    response = make_response(render_template(
         "history.html",
         scans=scans,
         history_enabled=history_enabled(),
         history_error=last_error(),
-    )
+    ))
+    response.headers["Cache-Control"] = "private, no-store"
+
+    return response
 
 
 @app.route("/history/clear", methods=["POST"])
@@ -289,7 +329,10 @@ def history_clear():
     if not is_same_origin_request():
         abort(403)
 
-    clear_history()
+    token = visitor_token()
+
+    if token:
+        clear_history(visitor=visitor_key(token))
 
     return redirect(url_for("history"))
 
