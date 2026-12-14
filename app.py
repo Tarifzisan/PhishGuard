@@ -6,6 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
+from werkzeug.exceptions import HTTPException, TooManyRequests
+from werkzeug.middleware.proxy_fix import ProxyFix
 from flask import (
     Flask,
     Response,
@@ -14,6 +16,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_from_directory,
     url_for,
 )
 
@@ -31,6 +34,7 @@ from modules.history import (
     save_scan,
     visitor_key,
 )
+from modules.ratelimit import limiter
 from modules.report import build_pdf, get_report, report_filename, save_report
 from modules.ssl_checker import check_ssl_certificate
 from modules.virustotal import lookup_url, should_check_virustotal
@@ -45,6 +49,24 @@ VISITOR_MAX_AGE = 60 * 60 * 24 * 365
 VISITOR_PATTERN = re.compile(r"[A-Za-z0-9_-]{32,64}")
 
 app = Flask(__name__)
+
+
+def env_int(name, default, minimum=0):
+    try:
+        return max(minimum, int(os.getenv(name, default)))
+    except (TypeError, ValueError):
+        return default
+
+
+# Behind a proxy (Render) the real visitor address is in X-Forwarded-For.
+# TRUSTED_PROXY_HOPS = how many proxies sit in front of the app. Use 0 when
+# the app is reached directly: otherwise a client could fake its own address.
+_proxy_hops = env_int("TRUSTED_PROXY_HOPS", 1)
+
+if _proxy_hops:
+    app.wsgi_app = ProxyFix(
+        app.wsgi_app, x_for=_proxy_hops, x_proto=_proxy_hops, x_host=0, x_prefix=0
+    )
 
 # Shared pool for the slow network lookups (DNS, SSL, VirusTotal).
 _executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="scan")
@@ -98,6 +120,75 @@ def ip_ssl_placeholder(hostname):
         "skipped": True,
         "errors": [],
     }
+
+
+def rate_limit_rules(category):
+    if category == "scan":
+        return [
+            (env_int("RATE_LIMIT_SCAN_PER_MIN", 6, 1), 60),
+            (env_int("RATE_LIMIT_SCAN_PER_HOUR", 60, 1), 3600),
+        ]
+
+    if category == "report":
+        return [(20, 60)]
+
+    return [(60, 60)]  # history pages
+
+
+def enforce_rate_limit(category):
+    """Raise 429 when this visitor sent too many requests of one kind."""
+    if os.getenv("RATE_LIMIT_ENABLED", "1").strip() == "0":
+        return
+
+    allowed, retry_after = limiter.check(
+        f"{category}:{request.remote_addr}", rate_limit_rules(category)
+    )
+
+    if not allowed:
+        app.logger.info("Rate limit hit: %s from %s", category, request.remote_addr)
+
+        raise TooManyRequests(
+            description=(
+                "You have sent too many requests in a short time. "
+                f"Please wait {retry_after} seconds and try again."
+            ),
+            retry_after=retry_after,
+        )
+
+
+ERROR_COPY = {
+    400: ("Bad request", "The request could not be understood."),
+    403: ("Request blocked", "This request was not allowed. Go back and try again from the site."),
+    404: ("Page not found", "That page does not exist. A report link also stops working about 15 minutes after the check."),
+    405: ("Not available here", "This address cannot be opened directly. Use the buttons on the site instead."),
+    413: ("Request too large", "The request was too big. Try a shorter link."),
+    429: ("Too many requests", "Please wait a moment and try again."),
+    500: ("Something went wrong", "An unexpected error happened on our side. Please try again in a moment."),
+}
+
+
+@app.errorhandler(HTTPException)
+def handle_http_error(error):
+    """Friendly pages instead of Flask's plain defaults. Never shows exception details."""
+    code = error.code or 500
+    title, message = ERROR_COPY.get(code, (error.name, "The request could not be completed."))
+
+    # Messages written in this app (abort(..., description=...)) are shown;
+    # the library's generic default descriptions are not.
+    if error.description and error.description != type(error).description:
+        message = error.description
+
+    response = make_response(
+        render_template("error.html", code=code, title=title, message=message), code
+    )
+    response.headers["Cache-Control"] = "no-store"
+
+    retry_after = getattr(error, "retry_after", None)
+
+    if retry_after:
+        response.headers["Retry-After"] = str(int(retry_after))
+
+    return response
 
 
 def visitor_token():
@@ -176,6 +267,8 @@ def run_in_parallel(jobs):
 def home():
 
     if request.method == "POST":
+
+        enforce_rate_limit("scan")
 
         url = request.form.get("url", "").strip()
 
@@ -283,8 +376,23 @@ def home():
     )
 
 
+@app.route("/healthz")
+def healthz():
+    """For Render's health check. Cheap on purpose: no database, no network."""
+    return Response("ok\n", mimetype="text/plain", headers={"Cache-Control": "no-store"})
+
+
+@app.route("/favicon.ico")
+def favicon():
+    return send_from_directory(
+        app.static_folder, "favicon.ico", mimetype="image/x-icon", max_age=86400
+    )
+
+
 @app.route("/report/<token>")
 def download_report(token):
+    enforce_rate_limit("report")
+
     data = get_report(token)
 
     if data is None:
@@ -309,6 +417,8 @@ def download_report(token):
 
 @app.route("/history")
 def history():
+    enforce_rate_limit("history")
+
     token = visitor_token()
     scans = recent_scans(visitor=visitor_key(token)) if token else []
 
@@ -325,6 +435,8 @@ def history():
 
 @app.route("/history/clear", methods=["POST"])
 def history_clear():
+    enforce_rate_limit("history")
+
     # Reject cross-site form posts (another website cannot clear the history).
     if not is_same_origin_request():
         abort(403)

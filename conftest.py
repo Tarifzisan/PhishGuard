@@ -5,10 +5,15 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def clear_lookup_caches():
-    """Cached DNS/SSL results must never leak from one test into another."""
-    from modules import dns_lookup, ssl_checker
+def clean_state(monkeypatch):
+    """No cached lookups or rate-limit counters may leak from one test into another."""
+    from modules import dns_lookup, ratelimit, ssl_checker
 
     dns_lookup._cache.clear()
     ssl_checker._cache.clear()
+    ratelimit.limiter.reset()
+
+    # Tests send many scans from one address; rate-limit tests turn this back on.
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "0")
+
     yield

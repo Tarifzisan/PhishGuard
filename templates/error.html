@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | PhishGuard{% endblock %}
+
+{% block content %}
+
+    <section class="failure">
+        <p class="error-code">Error {{ code }}</p>
+        <h1>{{ title }}</h1>
+        <p class="lead">{{ message }}</p>
+
+        <p class="error-actions">
+            <a class="button" href="/">Back to the start</a>
+        </p>
+    </section>
+
+{% endblock %}

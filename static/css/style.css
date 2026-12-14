@@ -1137,6 +1137,18 @@ code {
     }
 }
 
+.error-code {
+    margin-bottom: 8px;
+
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+}
+
+.error-actions {
+    margin-top: 28px;
+}
+
 @media print {
 
     .site-header,
