@@ -12,6 +12,7 @@ from flask import (
     Flask,
     Response,
     abort,
+    jsonify,
     make_response,
     redirect,
     render_template,
@@ -122,6 +123,55 @@ def ip_ssl_placeholder(hostname):
     }
 
 
+def ip_headers_to_trust():
+    """
+    Headers that carry the real visitor address.
+
+    On Render every request comes through Cloudflare, which sets
+    CF-Connecting-IP itself (a visitor cannot fake it), while X-Forwarded-For
+    is only APPENDED to by Render, so its last entry is a proxy, not the visitor.
+    Render sets RENDER=true. Elsewhere nothing is trusted by default, because a
+    visitor could add such a header themselves.
+    """
+    custom = os.getenv("CLIENT_IP_HEADER", "").strip()
+
+    if custom:
+        return (custom,)
+
+    if os.getenv("RENDER", "").strip().lower() == "true":
+        return ("CF-Connecting-IP", "True-Client-IP")
+
+    return ()
+
+
+def client_ip():
+    """Returns (address, where it came from)."""
+    for header in ip_headers_to_trust():
+        value = request.headers.get(header, "").split(",")[0].strip()
+
+        try:
+            return str(ipaddress.ip_address(value)), header
+        except ValueError:
+            continue  # missing or not an IP address: try the next source
+
+    return request.remote_addr or "unknown", "proxy chain"
+
+
+def rate_limit_key(category):
+    """Visitors are told apart by address. An IPv6 visitor owns a whole /64."""
+    address, _source = client_ip()
+
+    try:
+        ip = ipaddress.ip_address(address)
+
+        if ip.version == 6:
+            address = str(ipaddress.ip_network(f"{ip}/64", strict=False).network_address)
+    except ValueError:
+        pass
+
+    return f"{category}:{address}"
+
+
 def rate_limit_rules(category):
     if category == "scan":
         return [
@@ -141,11 +191,11 @@ def enforce_rate_limit(category):
         return
 
     allowed, retry_after = limiter.check(
-        f"{category}:{request.remote_addr}", rate_limit_rules(category)
+        rate_limit_key(category), rate_limit_rules(category)
     )
 
     if not allowed:
-        app.logger.info("Rate limit hit: %s from %s", category, request.remote_addr)
+        app.logger.info("Rate limit hit: %s from %s", category, client_ip()[0])
 
         raise TooManyRequests(
             description=(
@@ -380,6 +430,33 @@ def home():
 def healthz():
     """For Render's health check. Cheap on purpose: no database, no network."""
     return Response("ok\n", mimetype="text/plain", headers={"Cache-Control": "no-store"})
+
+
+@app.route("/whoami")
+def whoami():
+    """
+    Debug page, OFF unless SHOW_CLIENT_INFO=1: shows which address the server
+    sees for you and which process answered. Turn it off again when done.
+    """
+    if os.getenv("SHOW_CLIENT_INFO", "").strip() != "1":
+        abort(404)
+
+    address, source = client_ip()
+
+    response = jsonify({
+        "client_ip_used_for_limits": address,
+        "taken_from": source,
+        "remote_addr": request.remote_addr,
+        "x_forwarded_for": request.headers.get("X-Forwarded-For"),
+        "cf_connecting_ip": request.headers.get("CF-Connecting-IP"),
+        "true_client_ip": request.headers.get("True-Client-IP"),
+        "running_on_render": os.getenv("RENDER", "").strip().lower() == "true",
+        "process_id": os.getpid(),
+        "web_concurrency": os.getenv("WEB_CONCURRENCY"),
+    })
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
 
 
 @app.route("/favicon.ico")

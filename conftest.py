@@ -16,4 +16,9 @@ def clean_state(monkeypatch):
     # Tests send many scans from one address; rate-limit tests turn this back on.
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "0")
 
+    # Only the rate-limit tests choose which headers identify a visitor.
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.delenv("CLIENT_IP_HEADER", raising=False)
+    monkeypatch.delenv("SHOW_CLIENT_INFO", raising=False)
+
     yield

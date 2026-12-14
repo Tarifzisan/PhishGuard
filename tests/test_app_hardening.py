@@ -198,3 +198,99 @@ def test_error_pages_use_the_site_layout(client):
     page = client.get("/no-such-page").get_data(as_text=True)
 
     assert "site-header" in page and "theme.js" in page and "<title>Page not found | PhishGuard</title>" in page
+
+
+# ---------------------------------------------------------------------------
+# Which address identifies a visitor (Render: CF-Connecting-IP)
+# ---------------------------------------------------------------------------
+
+def post(client, headers):
+    return client.post("/", data={"url": "https://example.com"}, headers=headers).status_code
+
+
+def test_on_render_the_cloudflare_header_identifies_the_visitor(client, monkeypatch):
+    enable_limits(monkeypatch, per_min=1)
+    monkeypatch.setenv("RENDER", "true")
+
+    # Same visitor, but the proxy chain shows a different address every time
+    assert post(client, {"CF-Connecting-IP": "5.5.5.5", "X-Forwarded-For": "5.5.5.5, 10.0.0.1"}) == 200
+    assert post(client, {"CF-Connecting-IP": "5.5.5.5", "X-Forwarded-For": "5.5.5.5, 10.0.0.2"}) == 429
+    assert post(client, {"CF-Connecting-IP": "5.5.5.5", "X-Forwarded-For": "5.5.5.5, 10.0.0.3"}) == 429
+
+
+def test_other_visitors_are_not_affected_on_render(client, monkeypatch):
+    enable_limits(monkeypatch, per_min=1)
+    monkeypatch.setenv("RENDER", "true")
+
+    assert post(client, {"CF-Connecting-IP": "5.5.5.5"}) == 200
+    assert post(client, {"CF-Connecting-IP": "6.6.6.6"}) == 200
+
+
+def test_cloudflare_header_is_ignored_when_not_on_render(client, monkeypatch):
+    # Anywhere else a visitor could add this header themselves to dodge the limit.
+    enable_limits(monkeypatch, per_min=1)
+
+    assert post(client, {"CF-Connecting-IP": "7.7.7.7", "X-Forwarded-For": "9.9.9.9"}) == 200
+    assert post(client, {"CF-Connecting-IP": "8.8.4.4", "X-Forwarded-For": "9.9.9.9"}) == 429
+
+
+@pytest.mark.parametrize("bad", ["", "not-an-ip", "999.1.1.1", "<script>", "1.1.1.1; DROP"])
+def test_invalid_header_values_fall_back_to_the_proxy_chain(client, monkeypatch, bad):
+    enable_limits(monkeypatch, per_min=1)
+    monkeypatch.setenv("RENDER", "true")
+
+    assert post(client, {"CF-Connecting-IP": bad, "X-Forwarded-For": "4.4.4.4"}) == 200
+    assert post(client, {"CF-Connecting-IP": bad, "X-Forwarded-For": "4.4.4.4"}) == 429
+
+
+def test_true_client_ip_is_the_second_choice(client, monkeypatch):
+    enable_limits(monkeypatch, per_min=1)
+    monkeypatch.setenv("RENDER", "true")
+
+    assert post(client, {"True-Client-IP": "5.5.5.5"}) == 200
+    assert post(client, {"True-Client-IP": "5.5.5.5"}) == 429
+
+
+def test_custom_header_can_be_chosen(client, monkeypatch):
+    enable_limits(monkeypatch, per_min=1)
+    monkeypatch.setenv("CLIENT_IP_HEADER", "X-Real-IP")
+
+    assert post(client, {"X-Real-IP": "5.5.5.5"}) == 200
+    assert post(client, {"X-Real-IP": "5.5.5.5"}) == 429
+    assert post(client, {"X-Real-IP": "6.6.6.6"}) == 200
+
+
+def test_ipv6_visitors_share_one_limit_per_64_block(client, monkeypatch):
+    enable_limits(monkeypatch, per_min=1)
+    monkeypatch.setenv("RENDER", "true")
+
+    assert post(client, {"CF-Connecting-IP": "2001:db8:aaaa:1::1"}) == 200
+    assert post(client, {"CF-Connecting-IP": "2001:db8:aaaa:1:ffff::9"}) == 429   # same /64
+    assert post(client, {"CF-Connecting-IP": "2001:db8:aaaa:2::1"}) == 200        # different /64
+
+
+# ---------------------------------------------------------------------------
+# /whoami debug page
+# ---------------------------------------------------------------------------
+
+def test_whoami_is_hidden_by_default(client):
+    assert client.get("/whoami").status_code == 404
+
+
+def test_whoami_shows_what_the_server_sees_when_enabled(client, monkeypatch):
+    monkeypatch.setenv("SHOW_CLIENT_INFO", "1")
+    monkeypatch.setenv("RENDER", "true")
+
+    response = client.get("/whoami", headers={"CF-Connecting-IP": "5.5.5.5", "X-Forwarded-For": "5.5.5.5, 10.0.0.1"})
+    data = response.get_json()
+
+    assert response.status_code == 200 and "no-store" in response.headers["Cache-Control"]
+    assert data["client_ip_used_for_limits"] == "5.5.5.5" and data["taken_from"] == "CF-Connecting-IP"
+    assert data["x_forwarded_for"] == "5.5.5.5, 10.0.0.1" and data["running_on_render"] is True
+    assert isinstance(data["process_id"], int)
+
+
+def test_whoami_only_turns_on_with_exactly_1(client, monkeypatch):
+    monkeypatch.setenv("SHOW_CLIENT_INFO", "true")
+
+    assert client.get("/whoami").status_code == 404
