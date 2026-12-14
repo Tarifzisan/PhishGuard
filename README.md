@@ -1,299 +1,152 @@
-# 🛡️ PhishGuard — URL Security Analyzer
+# PhishGuard
 
-<p align="center">
-  **A Smart URL Security Analysis Tool for Detecting Phishing and Malicious Websites**
-</p>
+[![CI](https://github.com/Tarifzisan/PhishGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/Tarifzisan/PhishGuard/actions/workflows/ci.yml)
 
-PhishGuard is a web-based URL security analysis tool designed to identify potentially malicious and suspicious URLs using a combination of custom security analysis and VirusTotal threat intelligence.
+**Check a link before you open it.** PhishGuard is a Flask web app that examines a URL for phishing warning signs and produces a readable report with a risk score, the evidence behind it, and a downloadable PDF.
 
-It analyzes multiple URL and domain-level security signals to help users understand potential phishing and malicious website risks through a simple, user-friendly dashboard.
+**Live demo:** https://phishguard-qvik.onrender.com *(free hosting: the first request after a quiet period can take up to a minute while the server wakes up)*
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-PhishGuard-brightgreen?style=for-the-badge&logo=render)](https://phishguard-qvik.onrender.com)
-![Python](https://img.shields.io/badge/Python-3.14%2B-blue?style=for-the-badge&logo=python)
-![Flask](https://img.shields.io/badge/Flask-3.1-black?style=for-the-badge&logo=flask)
-![Tests](https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge&logo=pytest)
+![PhishGuard home page](docs/screenshots/home.png)
 
-![Status](https://img.shields.io/badge/Status-Active-success?style=flat-square)
-![Category](https://img.shields.io/badge/Category-Cybersecurity-red?style=flat-square)
-![Platform](https://img.shields.io/badge/Platform-Web%20Application-blue?style=flat-square)
-![Deployment](https://img.shields.io/badge/Deployment-Render-purple?style=flat-square&logo=render)
+| Light theme | Dark theme |
+|---|---|
+| ![Report, light theme](docs/screenshots/report-light.png) | ![Report, dark theme](docs/screenshots/report-dark.png) |
 
----
+*Screenshots show sample data for a made-up address, not a real scan.*
 
-## 🌐 Live Demo
+PhishGuard **never opens the page behind a link**. It only reads the link text, the domain's DNS records and the TLS certificate, and (optionally) asks VirusTotal what it knows about the link.
 
-### 🚀 [OPEN PHISHGUARD — LIVE APPLICATION](https://phishguard-qvik.onrender.com)
+## What it checks
 
-**Production URL:** https://phishguard-qvik.onrender.com
+| Check | What it looks at |
+|---|---|
+| **Link structure** | Length, HTTP vs HTTPS, unusual ports, `@` tricks, too many subdomains, hyphens, shortened links, suspicious endings (`.xyz`, `.top`, ...) |
+| **Keywords** | Whole words such as `login`, `verify`, `secure`, `account` (so `accountants.com` is not flagged) |
+| **Brand look-alikes** | Look-alike characters (`paypa1`, `g00gle`), misspellings (`googel`), hyphen tricks (`pay-pal`) and brand names on unrelated domains (`paypal-login.com`) |
+| **DNS** | A, AAAA, MX, NS and TXT records, queried in parallel |
+| **TLS certificate** | Validity, issuer, hostname match, expiry, TLS version, alternative names, and how recently it was issued |
+| **VirusTotal** *(optional)* | Detections from security vendors for the exact link |
 
-> **Note:** The application is hosted on Render's free instance. It may take some time to wake up after a period of inactivity.
+A valid certificate does **not** lower the score: most phishing sites have one.
 
----
+## How the score works
 
-## 📖 About the Project
+Each warning sign adds points, capped at 100.
 
-**PhishGuard** is a web-based URL security analysis tool designed to identify potentially malicious, suspicious, and phishing URLs.
+| Score | Result |
+|---|---|
+| 0 to 29 | Low risk |
+| 30 to 59 | Medium risk |
+| 60 to 100 | High risk |
 
-It combines a custom URL analysis engine with VirusTotal threat intelligence to evaluate multiple URL and domain-level security signals.
+| Signal | Points |
+|---|---|
+| Brand look-alike characters / misspelling / brand on another domain | +30 / +25 / +20 |
+| Public IP address instead of a domain | +25 |
+| Known URL shortener | +20 |
+| `@` before the hostname, Punycode (look-alike domain) | +15 each |
+| Long URL, no HTTPS, too many subdomains | +10 each |
+| Suspicious words (+5 each, max +20), hyphen, odd port, suspicious ending | +5 each |
+| Certificate issued 7 days ago or less (+10 more together with suspicious words) | +5 |
+| VirusTotal: 5+ malicious / 1 to 4 malicious / only suspicious | +60 / +30 / +10 |
 
-The application provides a simple, user-friendly dashboard where users can:
+A low score means few warning signs were found. It never proves a link is safe.
 
-- Submit URLs for security analysis.
-- Review suspicious URL characteristics.
-- Examine DNS and SSL/TLS security signals.
-- Retrieve threat intelligence from VirusTotal.
-- Understand potential security risks.
-- View previous scan history.
-- Download detailed PDF reports.
+## How a scan works
 
-**Project Goal:** To make URL security analysis more accessible and help users improve their cybersecurity awareness.
+1. The URL is parsed and scored offline (instant).
+2. DNS, the TLS certificate and VirusTotal are queried **at the same time**, so a scan takes as long as the slowest lookup, not the sum. DNS and certificate results are cached for 5 minutes.
+3. The signals are combined into one score and one report. The report can be downloaded as a PDF.
 
----
+## Privacy and security design
 
-## ✨ Key Features
+- **The linked page is never opened.** The certificate check connects only to public addresses: the hostname is resolved first, anything private or internal is refused, and the connection goes to the address that was checked (protection against SSRF and DNS rebinding).
+- **Links are not stored.** History keeps only the hostname, score, risk level and date. Each browser gets a random anonymous cookie, only a hash of it is stored, and a visitor can read and clear only their own history.
+- **Reports live in memory for 15 minutes**, behind a random token, and are never written to disk.
+- **Possibly malicious links are never clickable** in the report or the PDF.
+- **VirusTotal is opt-in.** Only when an API key is set is the link looked up there; private addresses and `#fragments` are never sent, and the home page says so.
+- **Hardening:** rate limiting per visitor, strict Content-Security-Policy and other security headers, same-origin checks on state-changing requests, input length limits, and error pages that never show internals.
 
-| Feature | Description |
-|:---|:---|
-| 🔍 Custom URL Analysis | Evaluates URL characteristics and suspicious patterns using a custom analysis engine. |
-| 🦠 VirusTotal Integration | Retrieves URL threat intelligence through the VirusTotal API when an API key is configured. |
-| 🌐 DNS Analysis | Performs DNS lookups to gather domain-related information. |
-| 🔒 SSL/TLS Analysis | Checks SSL certificate signals to identify potential security concerns. |
-| ⚠️ Risk Assessment | Combines multiple security signals to generate an overall URL risk assessment. |
-| 📋 Scan History | Maintains scan history using hostname, score, and timestamp without storing complete URLs. |
-| 📄 PDF Reports | Generates downloadable PDF reports containing scan results. |
-| ⚡ Parallel Analysis | Runs independent analysis tasks concurrently to improve responsiveness. |
-| 🚀 Caching | Uses caching to reduce repeated analysis operations. |
-| 🛡️ Security Headers | Implements browser security headers to improve application security. |
+## Run it locally
 
----
+Requires Python 3.12 or newer.
 
-## 🛠️ Technology Stack
-
-![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-000000?style=for-the-badge&logo=flask&logoColor=white)
-![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
-![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
-![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
-![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)
-![Linux](https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)
-
-### Technology Details
-
-| Category | Technologies |
-|:---|:---|
-| Programming Language | Python |
-| Backend Framework | Flask |
-| Frontend | HTML, CSS, JavaScript |
-| Threat Intelligence | VirusTotal API |
-| DNS Analysis | dnspython |
-| SSL/TLS Analysis | Python SSL |
-| HTTP Requests | Requests |
-| PDF Generation | ReportLab |
-| Domain Extraction | tldextract |
-| Automated Testing | pytest |
-| Production Server | Gunicorn |
-| Deployment | Render |
-| Version Control | Git & GitHub |
-
----
-
-
-## ⚙️ Installation & Setup
-
-Follow these steps to run PhishGuard locally.
-
-### 1. Clone the Repository
-
-```bash
+```cmd
 git clone https://github.com/Tarifzisan/PhishGuard.git
 cd PhishGuard
-```
-
-### 2. Create a Virtual Environment
-
-**Windows:**
-
-```bash
 python -m venv venv
-venv\Scripts\activate
-```
-
-**Linux / macOS:**
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-### 3. Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Configure Environment Variables
-
-Create a `.env` file in the root directory.
-
-```env
-FLASK_DEBUG=1
-
-VIRUSTOTAL_API_KEY=
-VIRUSTOTAL_RATE_LIMIT_PER_MIN=4
-
-PHISHGUARD_HISTORY=1
-```
-
-To enable VirusTotal integration, add your API key:
-
-```env
-VIRUSTOTAL_API_KEY=your_virustotal_api_key
-```
-
-Get your API key from [VirusTotal](https://www.virustotal.com/).
-
-> 🔐 **Security Notice:** Never commit your `.env` file or expose your API key publicly.
-
-### 5. Run the Application
-
-```bash
+venv\Scripts\activate.bat
+python -m pip install -r requirements.txt
+copy .env.example .env
 python app.py
 ```
 
-Open your browser and navigate to:
+On macOS or Linux use `source venv/bin/activate` and `cp .env.example .env`. Then open http://127.0.0.1:5000.
+
+Run the tests with `python -m pytest`. They need no internet connection.
+
+## Configuration
+
+Settings are environment variables (a `.env` file works locally). All are optional.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `VIRUSTOTAL_API_KEY` | empty | Turns on the VirusTotal section (free key at virustotal.com) |
+| `VIRUSTOTAL_RATE_LIMIT_PER_MIN` | `4` | Stays inside VirusTotal's free tier |
+| `PHISHGUARD_HISTORY` | `1` | `0` turns scan history off |
+| `PHISHGUARD_DB` | `data/phishguard.db` | History database file |
+| `RATE_LIMIT_ENABLED` | `1` | `0` turns rate limiting off |
+| `RATE_LIMIT_SCAN_PER_MIN` / `_PER_HOUR` | `6` / `60` | Scans allowed per visitor |
+| `TRUSTED_PROXY_HOPS` | `1` | Proxies in front of the app. Use `0` when the app is reached directly |
+| `CLIENT_IP_HEADER` | empty | Header holding the visitor address (Render is detected automatically) |
+| `FLASK_DEBUG` | `0` | Never enable on a public server |
+
+## Deploy on Render
+
+| Setting | Value |
+|---|---|
+| Build command | `pip install -r requirements.txt` |
+| Start command | `gunicorn app:app --workers 1 --threads 8` |
+| Health check path | `/healthz` |
+
+Keep **one worker**: reports, caches and rate-limit counters live in the memory of a single process. Add `VIRUSTOTAL_API_KEY` as an environment variable (never commit it). On the free plan the disk is temporary, so scan history is lost when the service restarts or redeploys.
+
+## Project structure
 
 ```text
-http://127.0.0.1:5000
+app.py                 Flask routes, security headers, error pages, rate limiting
+modules/
+  analyzer.py          URL heuristics, brand look-alikes, score
+  dns_lookup.py        Parallel DNS queries (cached)
+  ssl_checker.py       TLS certificate analysis with an SSRF guard (cached)
+  virustotal.py        VirusTotal lookup (rate limited, cached)
+  history.py           Per-visitor scan history (SQLite)
+  report.py            PDF report (ReportLab) and short-lived report store
+  ratelimit.py         Sliding-window rate limiter
+  cache.py             Small TTL cache
+templates/             Jinja templates (base, home, report, history, error)
+static/                Stylesheet, theme switch, favicon
+tests/                 pytest suite
 ```
 
----
+## Limitations
 
-## 🧪 Automated Testing
+- It is **heuristic**: it reports warning signs, not verdicts. Legitimate sites can be flagged and clever phishing sites can score low.
+- It has **not yet been measured** against a labelled dataset of known good and bad links, so the weights are reasoned, not calibrated.
+- It does not read the page content, follow redirects or check domain age.
+- Look-alike detection of non-Latin characters is limited to flagging Punycode.
+- The PDF uses built-in fonts, so non-Latin text shows as `?`.
+- The brand list is short and can be extended in `modules/analyzer.py`.
 
-PhishGuard includes an automated test suite using **pytest** to verify application functionality and important components.
+## Roadmap
 
-Run the complete test suite:
+- Domain age lookup (RDAP)
+- Following redirects safely, to reveal where a shortened link really goes
+- Calibrating the weights against known good and bad links
+- Bangla interface
 
-```bash
-pytest -q
-```
+## Built with
 
-### 📊 Test Results
+Python, Flask, dnspython, tldextract, ReportLab, SQLite, gunicorn, pytest. Started as a hands-on project for learning Python and practical web security.
 
-![Tests Passed](https://img.shields.io/badge/Tests-218%20Passed-success?style=for-the-badge&logo=pytest)
-
-| Metric | Result |
-|:---|:---:|
-| Total Tests Passed | 218 |
-| Failed Tests | 0 |
-| Execution Time | 3.92 seconds |
-
-**Latest Local Test Output:**
-
-```text
-218 passed in 3.92s
-```
-
----
-
-## 📁 Project Structure
-
-```text
-PhishGuard/
-│
-├── app.py
-├── config.py
-├── conftest.py
-├── requirements.txt
-├── README.md
-├── .env.example
-├── .gitignore
-│
-├── modules/
-│   ├── __init__.py
-│   ├── analyzer.py
-│   ├── analyzer_backup.py
-│   ├── cache.py
-│   ├── dns_lookup.py
-│   ├── history.py
-│   ├── report.py
-│   ├── ssl_checker.py
-│   └── virustotal.py
-│
-├── reports/
-│
-├── static/
-│   ├── css/
-│   ├── images/
-│   └── js/
-│
-├── templates/
-│   ├── index.html
-│   ├── result.html
-│   └── history.html
-│
-└── tests/
-    ├── test_analyzer.py
-    ├── test_app_history.py
-    ├── test_app_parallel.py
-    ├── test_app_report.py
-    ├── test_history.py
-    ├── test_performance.py
-    ├── test_report.py
-    └── test_virustotal.py
-```
-
----
-
-## 🚀 Deployment
-
-PhishGuard is deployed on **Render** using **Gunicorn** as its production WSGI server.
-
-![Render](https://img.shields.io/badge/Hosted%20On-Render-purple?style=for-the-badge&logo=render)
-
-| Configuration | Details |
-|:---|:---|
-| Hosting Platform | Render |
-| Application Framework | Flask |
-| Production Server | Gunicorn |
-| Deployment Type | Web Application |
-| Production URL | [PhishGuard Live](https://phishguard-qvik.onrender.com) |
-
----
-
-## 🔐 Security Disclaimer
-
-PhishGuard is intended for educational purposes, cybersecurity awareness, and defensive security analysis.
-
-- Risk assessments are indicative and should not be treated as definitive security verdicts.
-- VirusTotal results depend on API availability and the configured API key.
-- A clean scan does not guarantee that a URL is safe.
-- Only analyze URLs that you are authorized to investigate.
-- Do not rely solely on PhishGuard for security-critical decisions.
-
----
-
-## 👨‍💻 Author
-
-### Tarif Bin Belal (Zisan)
-
-**Cybersecurity Enthusiast | CTF Player | CSE Student**
-
-[![GitHub](https://img.shields.io/badge/GitHub-Tarifzisan-181717?style=for-the-badge&logo=github)](https://github.com/Tarifzisan)
-
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-0A66C2?style=for-the-badge&logo=linkedin)](https://www.linkedin.com/in/tarif-bin-belal-zisan-a32646329/)
-
-[![Medium](https://img.shields.io/badge/Medium-Read%20Articles-000000?style=for-the-badge&logo=medium)](https://medium.com/@jisantarif55)
-
----
-
-## ⭐ Support
-
-If you find PhishGuard useful, consider giving this repository a star!
-
-![GitHub Stars](https://img.shields.io/github/stars/Tarifzisan/PhishGuard?style=social)
-
-**🛡️ Built with curiosity and a passion for cybersecurity.**
-
-**© 2026 Tarif Bin Belal (Zisan) | PhishGuard**
+*PhishGuard is an educational tool. Do not rely on it as your only protection.*
