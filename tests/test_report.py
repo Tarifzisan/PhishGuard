@@ -182,3 +182,27 @@ def test_filename_is_safe():
         report.report_filename('evil"\r\nSet-Cookie: x=1'),
     )
     assert re.fullmatch(r"phishguard-report-report-\d{8}\.pdf", report.report_filename(None))
+
+
+# ---------- Domain age in the PDF ----------
+
+def test_pdf_shows_domain_registration_and_registrar():
+    data = full_data()
+    data["rdap"] = {"found": True, "created": "2026-12-09", "age_label": "3 days ago", "registrar": "Example Registrar Inc."}
+
+    text, _ = pdf_text(report.build_pdf(data))
+
+    assert "Domain registered" in text and "2026-12-09" in text and "3 days ago" in text
+    assert "Example Registrar Inc." in text
+
+
+@pytest.mark.parametrize("rdap", [None, {}, {"found": False}, {"found": True, "created": "2020-01-01", "age_label": "6 years ago"}])
+def test_pdf_builds_with_or_without_domain_age(rdap):
+    data = full_data()
+    data["rdap"] = rdap
+
+    pdf = report.build_pdf(data)
+
+    assert pdf.startswith(b"%PDF")
+    if not (rdap or {}).get("found"):
+        assert "Domain registered" not in pdf_text(pdf)[0]

@@ -386,6 +386,14 @@ def build_pdf(data):
     if result.get("brand_match"):
         rows.append(("Brand match", _t(result["brand_match"])))
 
+    rdap = data.get("rdap") or {}
+
+    if rdap.get("found"):
+        rows.append(("Domain registered", f"{_t(rdap.get('created'))} ({_t(rdap.get('age_label'))})"))
+
+        if rdap.get("registrar"):
+            rows.append(("Registrar", _t(rdap["registrar"])))
+
     story += [Paragraph("Target Information", st["heading"]), _kv(rows, st, width)]
 
     # Indicators

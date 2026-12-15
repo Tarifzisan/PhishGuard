@@ -23,6 +23,7 @@ PhishGuard **never opens the page behind a link**. It only reads the link text, 
 | **Link structure** | Length, HTTP vs HTTPS, unusual ports, `@` tricks, too many subdomains, hyphens, shortened links, suspicious endings (`.xyz`, `.top`, ...) |
 | **Keywords** | Whole words such as `login`, `verify`, `secure`, `account` (so `accountants.com` is not flagged) |
 | **Brand look-alikes** | Look-alike characters (`paypa1`, `g00gle`), misspellings (`googel`), hyphen tricks (`pay-pal`) and brand names on unrelated domains (`paypal-login.com`) |
+| **Domain age** | When the domain was registered (RDAP). Brand-new domains are a strong phishing sign |
 | **DNS** | A, AAAA, MX, NS and TXT records, queried in parallel |
 | **TLS certificate** | Validity, issuer, hostname match, expiry, TLS version, alternative names, and how recently it was issued |
 | **VirusTotal** *(optional)* | Detections from security vendors for the exact link |
@@ -43,6 +44,7 @@ Each warning sign adds points, capped at 100.
 |---|---|
 | Brand look-alike characters / misspelling / brand on another domain | +30 / +25 / +20 |
 | Public IP address instead of a domain | +25 |
+| Domain registered 7 days ago or less / up to 30 days / up to 90 days | +25 / +15 / +5 |
 | Known URL shortener | +20 |
 | `@` before the hostname, Punycode (look-alike domain) | +15 each |
 | Long URL, no HTTPS, too many subdomains | +10 each |
@@ -55,7 +57,7 @@ A low score means few warning signs were found. It never proves a link is safe.
 ## How a scan works
 
 1. The URL is parsed and scored offline (instant).
-2. DNS, the TLS certificate and VirusTotal are queried **at the same time**, so a scan takes as long as the slowest lookup, not the sum. DNS and certificate results are cached for 5 minutes.
+2. DNS, the TLS certificate, the domain's registration date and VirusTotal are queried **at the same time**, so a scan takes as long as the slowest lookup, not the sum. DNS and certificate results are cached for 5 minutes.
 3. The signals are combined into one score and one report. The report can be downloaded as a PDF.
 
 ## Privacy and security design
@@ -64,6 +66,7 @@ A low score means few warning signs were found. It never proves a link is safe.
 - **Links are not stored.** History keeps only the hostname, score, risk level and date. Each browser gets a random anonymous cookie, only a hash of it is stored, and a visitor can read and clear only their own history.
 - **Reports live in memory for 15 minutes**, behind a random token, and are never written to disk.
 - **Possibly malicious links are never clickable** in the report or the PDF.
+- **Domain age sends only the registered domain name** (for example `example.com`, never the link) to that domain's own registry, found through IANA's official list. The home page says so, and `RDAP_ENABLED=0` turns it off.
 - **VirusTotal is opt-in.** Only when an API key is set is the link looked up there; private addresses and `#fragments` are never sent, and the home page says so.
 - **Hardening:** rate limiting per visitor, strict Content-Security-Policy and other security headers, same-origin checks on state-changing requests, input length limits, and error pages that never show internals.
 
@@ -93,6 +96,7 @@ Settings are environment variables (a `.env` file works locally). All are option
 |---|---|---|
 | `VIRUSTOTAL_API_KEY` | empty | Turns on the VirusTotal section (free key at virustotal.com) |
 | `VIRUSTOTAL_RATE_LIMIT_PER_MIN` | `4` | Stays inside VirusTotal's free tier |
+| `RDAP_ENABLED` | `1` | `0` turns the domain age lookup off |
 | `PHISHGUARD_HISTORY` | `1` | `0` turns scan history off |
 | `PHISHGUARD_DB` | `data/phishguard.db` | History database file |
 | `RATE_LIMIT_ENABLED` | `1` | `0` turns rate limiting off |
@@ -119,6 +123,7 @@ modules/
   analyzer.py          URL heuristics, brand look-alikes, score
   dns_lookup.py        Parallel DNS queries (cached)
   ssl_checker.py       TLS certificate analysis with an SSRF guard (cached)
+  domain_age.py        Domain registration date through RDAP (cached)
   virustotal.py        VirusTotal lookup (rate limited, cached)
   history.py           Per-visitor scan history (SQLite)
   report.py            PDF report (ReportLab) and short-lived report store
@@ -133,14 +138,14 @@ tests/                 pytest suite
 
 - It is **heuristic**: it reports warning signs, not verdicts. Legitimate sites can be flagged and clever phishing sites can score low.
 - It has **not yet been measured** against a labelled dataset of known good and bad links, so the weights are reasoned, not calibrated.
-- It does not read the page content, follow redirects or check domain age.
+- It does not read the page content or follow redirects.
+- Domain age is only available for endings whose registry offers RDAP; many country domains do not, and then no penalty is applied. A brand-new but legitimate site can still be flagged.
 - Look-alike detection of non-Latin characters is limited to flagging Punycode.
 - The PDF uses built-in fonts, so non-Latin text shows as `?`.
 - The brand list is short and can be extended in `modules/analyzer.py`.
 
 ## Roadmap
 
-- Domain age lookup (RDAP)
 - Following redirects safely, to reveal where a shortened link really goes
 - Calibrating the weights against known good and bad links
 - Bangla interface

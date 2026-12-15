@@ -44,6 +44,10 @@
             {% if vt_enabled %}
                 The link is also looked up in VirusTotal's database, a third-party service.
             {% endif %}
+            {% if rdap_enabled %}
+                The registered domain name (not the full link) is also looked up in public
+                domain registration records (RDAP) to find out how old the domain is.
+            {% endif %}
         </p>
 
     </section>
@@ -70,6 +74,12 @@
                     <dt>Security certificate</dt>
                     <dd>Whether the certificate is valid, who issued it and how recently.</dd>
                 </div>
+                {% if rdap_enabled %}
+                <div>
+                    <dt>Domain age</dt>
+                    <dd>When the domain was registered. Brand-new domains are a common phishing sign.</dd>
+                </div>
+                {% endif %}
                 {% if vt_enabled %}
                 <div>
                     <dt>VirusTotal</dt>

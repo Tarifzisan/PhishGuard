@@ -261,6 +261,7 @@ def analyze_url(url):
     indicators = []
     score = 0
     brand_match = None
+    registered_domain = None
 
     # ---------- Normalization ----------
     if not SCHEME_PATTERN.match(url):
@@ -393,6 +394,9 @@ def analyze_url(url):
             score += 5
             indicators.append(f"Suspicious top-level domain: .{tld}")
 
+        if extracted.domain and extracted.suffix:
+            registered_domain = f"{extracted.domain}.{extracted.suffix}"
+
         # 10b. Brand impersonation (typosquatting / look-alike / combosquatting)
         impersonation = _find_brand_impersonation(extracted)
 
@@ -421,6 +425,7 @@ def analyze_url(url):
         "notes": notes,
         "keywords": found_keywords,
         "brand_match": brand_match,
+        "registered_domain": registered_domain,
     }
 
 
@@ -508,6 +513,44 @@ def apply_virustotal_signals(result, vt_result):
             f"VirusTotal: {suspicious} security vendor(s) flagged this URL "
             "as suspicious."
         )
+    else:
+        return result
+
+    result["indicators"].append(message)
+    result["score"] = min(result["score"] + points, 100)
+    result["risk_level"] = _risk_level(result["score"])
+
+    return result
+
+
+def apply_domain_age_signals(result, rdap):
+    """
+    Adjust the score using how recently the domain was registered.
+
+    7 days or less -> +25, up to 30 days -> +15, up to 90 days -> +5.
+    An old domain never lowers the score: criminals also buy old domains.
+    """
+    if not result or result.get("error") or not rdap:
+        return result
+
+    if (
+        not rdap.get("found")
+        or rdap.get("error")
+        or rdap.get("age_days") is None
+    ):
+        return result
+
+    age = int(rdap["age_days"])
+
+    if age <= 7:
+        points = 25
+        message = f"The domain was registered only {age} day(s) ago."
+    elif age <= 30:
+        points = 15
+        message = f"The domain was registered {age} days ago (less than a month)."
+    elif age <= 90:
+        points = 5
+        message = f"The domain was registered {age} days ago (less than three months)."
     else:
         return result
 

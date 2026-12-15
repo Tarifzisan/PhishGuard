@@ -125,6 +125,25 @@
                     <div><dt>Protocol</dt><dd>{{ (result.scheme or "")|upper }}</dd></div>
                     <div><dt>Port</dt><dd>{{ result.port or "Not specified" }}</dd></div>
                     <div><dt>Path</dt><dd class="mono">{{ result.path or "/" }}</dd></div>
+                    {% if rdap_result and rdap_result.enabled %}
+                        <div>
+                            <dt>Domain registered</dt>
+                            <dd>
+                                {% if rdap_result.found %}
+                                    {{ rdap_result.created }} <span class="muted">({{ rdap_result.age_label }})</span>
+                                {% elif rdap_result.error %}
+                                    <span class="muted">Lookup unavailable</span>
+                                {% elif not rdap_result.supported %}
+                                    <span class="muted">Not available for this domain ending</span>
+                                {% else %}
+                                    <span class="muted">No registration date published</span>
+                                {% endif %}
+                            </dd>
+                        </div>
+                        {% if rdap_result.found and rdap_result.registrar %}
+                            <div><dt>Registrar</dt><dd>{{ rdap_result.registrar }}</dd></div>
+                        {% endif %}
+                    {% endif %}
                     {% if result.brand_match %}
                         <div><dt>Brand look-alike</dt><dd>Resembles <strong>{{ result.brand_match }}</strong></dd></div>
                     {% endif %}

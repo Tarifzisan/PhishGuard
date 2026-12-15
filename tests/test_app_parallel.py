@@ -117,3 +117,93 @@ def test_private_ip_triggers_no_lookups_at_all(client, monkeypatch):
         monkeypatch.setattr(appmod, name, boom)
 
     assert scan(client, "http://192.168.1.5/").status_code == 200
+
+
+# ---------- Domain age in the app ----------
+
+RDAP_OK = {"enabled": True, "supported": True, "found": True, "domain": "example.com", "created": "2026-12-09",
+           "expires": "2027-12-09", "age_days": 3, "age_label": "3 days ago", "registrar": "Example Registrar Inc.",
+           "error": None}
+
+
+def test_new_domain_raises_the_score_and_shows_the_registration(client, monkeypatch):
+    monkeypatch.setattr(appmod, "lookup_dns", lambda d: DNS_OK)
+    monkeypatch.setattr(appmod, "check_ssl_certificate", lambda h: SSL_OK)
+    monkeypatch.setattr(appmod, "lookup_url", lambda u: VT_OK)
+    monkeypatch.setattr(appmod, "lookup_domain_age", lambda d: RDAP_OK)
+
+    page = scan(client).get_data(as_text=True)
+
+    assert "Domain registered" in page and "2026-12-09" in page and "3 days ago" in page
+    assert "Example Registrar Inc." in page
+    assert "25/100" in page and "registered only 3 day(s) ago" in page
+
+
+def test_rdap_runs_alongside_the_other_lookups(client, monkeypatch):
+    monkeypatch.setattr(appmod, "lookup_dns", slow(DNS_OK, 0.3))
+    monkeypatch.setattr(appmod, "check_ssl_certificate", slow(SSL_OK, 0.3))
+    monkeypatch.setattr(appmod, "lookup_url", slow(VT_OK, 0.3))
+    monkeypatch.setattr(appmod, "lookup_domain_age", slow(RDAP_OK, 0.3))
+
+    started = time.perf_counter()
+    page = scan(client).get_data(as_text=True)
+
+    assert time.perf_counter() - started < 0.75 and "Domain registered" in page
+
+
+def test_failing_rdap_does_not_break_the_report(client, monkeypatch):
+    monkeypatch.setattr(appmod, "lookup_dns", lambda d: DNS_OK)
+    monkeypatch.setattr(appmod, "check_ssl_certificate", lambda h: SSL_OK)
+    monkeypatch.setattr(appmod, "lookup_url", lambda u: VT_OK)
+    monkeypatch.setattr(appmod, "lookup_domain_age", boom)
+
+    response = scan(client)
+    page = response.get_data(as_text=True)
+
+    assert response.status_code == 200 and "Lookup unavailable" in page and "Security overview" in page
+    assert "secret internal detail" not in page
+
+
+@pytest.mark.parametrize(
+    "rdap, text",
+    [
+        ({"enabled": True, "supported": False, "found": False, "error": None}, "Not available for this domain ending"),
+        ({"enabled": True, "supported": True, "found": False, "error": None}, "No registration date published"),
+    ],
+)
+def test_domain_age_messages_when_there_is_no_date(client, monkeypatch, rdap, text):
+    monkeypatch.setattr(appmod, "lookup_dns", lambda d: DNS_OK)
+    monkeypatch.setattr(appmod, "check_ssl_certificate", lambda h: SSL_OK)
+    monkeypatch.setattr(appmod, "lookup_url", lambda u: VT_OK)
+    monkeypatch.setattr(appmod, "lookup_domain_age", lambda d: rdap)
+
+    page = scan(client).get_data(as_text=True)
+
+    assert text in page and "0/100" in page                 # no penalty without a date
+
+
+def test_switched_off_rdap_shows_nothing(client, monkeypatch):
+    monkeypatch.setattr(appmod, "lookup_dns", lambda d: DNS_OK)
+    monkeypatch.setattr(appmod, "check_ssl_certificate", lambda h: SSL_OK)
+    monkeypatch.setattr(appmod, "lookup_url", lambda u: VT_OK)
+
+    page = scan(client).get_data(as_text=True)               # tests run with RDAP_ENABLED=0
+
+    assert "Domain registered" not in page
+
+
+@pytest.mark.parametrize("url", ["http://8.8.8.8/login", "http://192.168.1.5/", "http://localhost/"])
+def test_ip_addresses_and_local_hosts_are_never_looked_up(client, monkeypatch, url):
+    monkeypatch.setattr(appmod, "lookup_domain_age", boom)
+    monkeypatch.setattr(appmod, "lookup_url", lambda u: VT_OK)
+
+    assert scan(client, url).status_code == 200
+
+
+def test_home_page_discloses_the_domain_lookup(client, monkeypatch):
+    assert "domain registration records" not in client.get("/").get_data(as_text=True)
+
+    monkeypatch.setenv("RDAP_ENABLED", "1")
+    page = client.get("/").get_data(as_text=True)
+
+    assert "domain registration records" in page and "not the full link" in page

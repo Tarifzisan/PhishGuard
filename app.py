@@ -24,9 +24,11 @@ from flask import (
 from modules.analyzer import (
     analyze_url,
     apply_certificate_signals,
+    apply_domain_age_signals,
     apply_virustotal_signals,
 )
 from modules.dns_lookup import lookup_dns
+from modules.domain_age import lookup_domain_age, rdap_enabled
 from modules.history import (
     clear_history,
     history_enabled,
@@ -283,6 +285,14 @@ def ssl_failure(hostname):
     return data
 
 
+def rdap_failure(domain):
+    return {
+        "enabled": True, "supported": True, "found": False, "domain": domain,
+        "created": None, "expires": None, "age_days": None, "age_label": None,
+        "registrar": None, "error": "Domain age lookup failed unexpectedly.",
+    }
+
+
 def dns_failure(hostname):
     return {
         "domain": hostname,
@@ -325,6 +335,7 @@ def home():
         dns_result = None
         ssl_result = None
         vt_result = None
+        rdap_result = None
 
         if not url:
             result = {"error": "Please enter a URL."}
@@ -361,6 +372,13 @@ def home():
                 jobs["dns"] = (lookup_dns, (hostname,), dns_failure(hostname))
                 jobs["ssl"] = (check_ssl_certificate, (hostname,), ssl_failure(hostname))
 
+                if result.get("registered_domain"):
+                    jobs["rdap"] = (
+                        lookup_domain_age,
+                        (result["registered_domain"],),
+                        rdap_failure(result["registered_domain"]),
+                    )
+
             # VirusTotal (optional): never sent for private/loopback addresses
             if not result.get("error") and should_check_virustotal(result):
                 jobs["vt"] = (lookup_url, (result["url"],), None)
@@ -372,9 +390,11 @@ def home():
                 dns_result = outcome.get("dns", dns_result)
                 ssl_result = outcome.get("ssl", ssl_result)
                 vt_result = outcome.get("vt")
+                rdap_result = outcome.get("rdap")
 
             result = apply_certificate_signals(result, ssl_result)
             result = apply_virustotal_signals(result, vt_result)
+            result = apply_domain_age_signals(result, rdap_result)
 
         # Save hostname/score only (never the full URL). A failure never breaks
         # the scan; the report tells the user whether it was saved.
@@ -395,6 +415,7 @@ def home():
                 "dns": dns_result,
                 "ssl": ssl_result,
                 "vt": vt_result,
+                "rdap": rdap_result,
             })
 
         response = make_response(render_template(
@@ -403,6 +424,7 @@ def home():
             dns_result=dns_result,
             ssl_result=ssl_result,
             vt_result=vt_result,
+            rdap_result=rdap_result,
             report_token=report_token,
             history_note=history_note,
         ))
@@ -423,6 +445,7 @@ def home():
     return render_template(
         "index.html",
         vt_enabled=bool(os.getenv("VIRUSTOTAL_API_KEY", "").strip()),
+        rdap_enabled=rdap_enabled(),
     )
 
 

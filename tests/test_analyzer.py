@@ -232,3 +232,63 @@ def test_virustotal_score_capped_at_100():
 
 def test_virustotal_ignores_error_results():
     assert apply_virustotal_signals({"error": "x"}, _vt(9)) == {"error": "x"}
+
+
+# ---------- Domain age signal ----------
+
+from modules.analyzer import apply_domain_age_signals
+
+
+def _rdap(age, **extra):
+    data = {"found": True, "error": None, "age_days": age}
+    data.update(extra)
+    return data
+
+
+@pytest.mark.parametrize(
+    "age, points",
+    [(0, 25), (3, 25), (7, 25), (8, 15), (30, 15), (31, 5), (90, 5), (91, 0), (400, 0), (5000, 0)],
+)
+def test_domain_age_scoring_boundaries(age, points):
+    result = apply_domain_age_signals(analyze_url("https://example.com"), _rdap(age))
+
+    assert result["score"] == points
+
+
+def test_new_domain_adds_a_readable_warning_and_can_change_the_level():
+    result = analyze_url("https://secure-login.example.xyz/verify")        # 25 points, Low
+    result = apply_domain_age_signals(result, _rdap(2))
+
+    assert result["score"] == 50 and result["risk_level"] == "Medium"
+    assert any("registered only 2 day(s) ago" in i for i in result["indicators"])
+
+
+@pytest.mark.parametrize(
+    "rdap",
+    [None, {}, {"found": False, "age_days": 1}, {"found": True, "age_days": None},
+     {"found": True, "age_days": 1, "error": "boom"}],
+)
+def test_domain_age_signal_does_not_apply(rdap):
+    assert apply_domain_age_signals(analyze_url("https://example.com"), rdap)["score"] == 0
+
+
+def test_domain_age_score_is_capped_and_errors_are_ignored():
+    result = {"score": 90, "risk_level": "High", "indicators": [], "notes": []}
+
+    assert apply_domain_age_signals(result, _rdap(1))["score"] == 100
+    assert apply_domain_age_signals({"error": "x"}, _rdap(1)) == {"error": "x"}
+
+
+@pytest.mark.parametrize(
+    "url, expected",
+    [
+        ("https://example.com", "example.com"),
+        ("https://a.b.example.com/x", "example.com"),
+        ("https://example.co.uk", "example.co.uk"),
+        ("https://sub.example.xyz", "example.xyz"),
+        ("http://8.8.8.8/", None),
+        ("http://localhost/", None),
+    ],
+)
+def test_registered_domain_is_extracted(url, expected):
+    assert analyze_url(url)["registered_domain"] == expected
