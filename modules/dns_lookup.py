@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 import dns.exception
 import dns.resolver
 
+from modules.analyzer import registered_domain_of
 from modules.cache import TTLCache
 
 RECORD_TYPES = ["A", "AAAA", "MX", "NS", "TXT"]
@@ -20,6 +21,10 @@ RESOLVER_LIFETIME = 5  # seconds in total per query
 MAX_RECORDS_PER_TYPE = 20
 MAX_VALUE_LENGTH = 500
 CACHE_TTL = 300        # seconds
+
+# Mail, name-server and text (SPF) records live on the registered domain, not
+# on a subdomain such as www, so these are read from the parent.
+PARENT_TYPES = {"MX", "NS", "TXT"}
 
 NXDOMAIN_MESSAGE = "Domain does not exist (NXDOMAIN)."
 
@@ -80,7 +85,14 @@ def _query(domain, record_type):
 
 def lookup_dns(domain):
 
-    key = str(domain).strip().rstrip(".").lower()
+    name = str(domain).strip().rstrip(".").lower()
+
+    parent = registered_domain_of(name)
+
+    if parent == name:
+        parent = None  # already the registered domain
+
+    key = f"{name}|{parent or ''}"
 
     cached = _cache.get(key)
 
@@ -89,12 +101,20 @@ def lookup_dns(domain):
 
     result = {
         "domain": domain,
+        "parent_domain": parent,
         "records": {record_type: [] for record_type in RECORD_TYPES},
         "errors": [],
     }
 
     futures = [
-        (record_type, _pool.submit(_query, domain, record_type))
+        (
+            record_type,
+            _pool.submit(
+                _query,
+                parent if parent and record_type in PARENT_TYPES else domain,
+                record_type,
+            ),
+        )
         for record_type in RECORD_TYPES
     ]
 

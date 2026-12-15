@@ -154,7 +154,13 @@
             {% if dns_result %}
             <section class="block" id="dns">
                 <h2>DNS records</h2>
-                <p class="block-note">Infrastructure records for <span class="mono">{{ dns_result.domain }}</span>.</p>
+                <p class="block-note">
+                    Infrastructure records for <span class="mono">{{ dns_result.domain }}</span>.
+                    {% if dns_result.parent_domain %}
+                        Mail (MX), name server (NS) and text (TXT) records are read from
+                        <span class="mono">{{ dns_result.parent_domain }}</span>, the registered domain.
+                    {% endif %}
+                </p>
 
                 {% if dns_result.message %}
 

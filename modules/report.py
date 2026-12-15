@@ -229,6 +229,13 @@ def _dns_section(dns, st, width):
             "<br/>".join(_t(v) for v in values) if values else "No records found.",
         ))
 
+    if dns.get("parent_domain"):
+        rows.append((
+            "Source",
+            f"A and AAAA from {_t(dns.get('domain'))}; MX, NS and TXT from "
+            f"{_t(dns['parent_domain'])} (registered domain)",
+        ))
+
     if dns.get("errors"):
         rows.append(("Warnings", "<br/>".join(_t(e) for e in dns["errors"])))
 

@@ -43,6 +43,16 @@ SCHEME_PATTERN = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.\-]*://")
 FORBIDDEN_CHARS = re.compile(r"[\x00-\x20\x7f]")  # control chars and spaces
 
 
+def registered_domain_of(hostname):
+    """example.com for www.example.com, example.co.uk for a.b.example.co.uk, else None."""
+    extracted = _extract(str(hostname or "").strip().rstrip(".").lower())
+
+    if extracted.domain and extracted.suffix:
+        return f"{extracted.domain}.{extracted.suffix}"
+
+    return None
+
+
 def _classify_ip(ip):
     if ip.is_loopback:
         return "Loopback IP"
